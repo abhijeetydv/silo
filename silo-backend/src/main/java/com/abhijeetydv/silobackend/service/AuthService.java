@@ -3,6 +3,7 @@ package com.abhijeetydv.silobackend.service;
 import com.abhijeetydv.silobackend.dto.AuthResponse;
 import com.abhijeetydv.silobackend.dto.LoginRequest;
 import com.abhijeetydv.silobackend.dto.RegisterRequest;
+import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.security.JwtService;
@@ -35,7 +36,7 @@ public class AuthService {
                 .name(request.name().trim())
                 .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.password()))
-                .role(request.role())
+                .role(Role.INTERN)
                 .build();
         userRepository.save(user);
 

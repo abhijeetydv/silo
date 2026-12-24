@@ -59,20 +59,26 @@ public class MarkdownRoleSplitter {
         return result;
     }
 
-    private List<SectionSlice> parseSlices(String markdown, String defaultTitle, Role initialRole) {
+    private List<SectionSlice> parseSlices(String markdown, String defaultTitle, Role fallbackRole) {
         List<SectionSlice> slices = new ArrayList<>();
         StringBuilder buffer = new StringBuilder();
-        Role currentRole = initialRole;
+        Role currentRole = fallbackRole;
         String currentTitle = defaultTitle;
+        boolean pendingRoleForNextHeading = false;
 
         for (String line : markdown.split("\\R")) {
             Matcher roleMatcher = ROLE_MARKER.matcher(line);
             if (roleMatcher.find()) {
-                // Only flush if the buffer already has body content; a preceding heading alone belongs to this role.
+                Role markerRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
                 if (hasBodyContent(buffer)) {
                     flushBuffer(slices, buffer, currentTitle, currentRole);
+                    // After flushing the previous section, this marker applies to the upcoming heading/content.
+                    pendingRoleForNextHeading = true;
+                } else {
+                    // Empty buffer means marker precedes the next heading; heading-only buffer means it applies to that heading.
+                    pendingRoleForNextHeading = buffer.toString().trim().isEmpty();
                 }
-                currentRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
+                currentRole = markerRole;
                 continue;
             }
 
@@ -80,6 +86,11 @@ public class MarkdownRoleSplitter {
             if (headingMatcher.matches()) {
                 flushBuffer(slices, buffer, currentTitle, currentRole);
                 currentTitle = headingMatcher.group(1).trim();
+                if (pendingRoleForNextHeading) {
+                    pendingRoleForNextHeading = false;
+                } else {
+                    currentRole = fallbackRole;
+                }
             }
 
             buffer.append(line).append('\n');

@@ -61,4 +61,25 @@ class MarkdownRoleSplitterTest {
         assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
         assertEquals("Secret Rotation", chunks.get(0).getMetadata().get("sectionTitle"));
     }
+
+    @Test
+    void untaggedSectionAfterInternSectionRevertsToDocumentFallbackRole() {
+        String md = """
+                <!-- role: INTERN -->
+                ## Onboarding
+                Welcome to local dev setup.
+
+                ## Production Secrets
+                Only admins may rotate production vault keys.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "runbook.md", Role.ADMIN);
+
+        assertEquals(2, chunks.size());
+        assertEquals("INTERN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Onboarding", chunks.get(0).getMetadata().get("sectionTitle"));
+
+        assertEquals("ADMIN", chunks.get(1).getMetadata().get("role"));
+        assertEquals("Production Secrets", chunks.get(1).getMetadata().get("sectionTitle"));
+    }
 }

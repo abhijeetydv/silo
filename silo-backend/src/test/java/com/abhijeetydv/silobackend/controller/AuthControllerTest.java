@@ -54,7 +54,7 @@ class AuthControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Backend Engineer"))
                 .andExpect(jsonPath("$.email").value("backend@silo.dev"))
-                .andExpect(jsonPath("$.role").value("BACKEND"))
+                .andExpect(jsonPath("$.role").value("INTERN"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
         // Duplicate registration returns 409 Conflict
@@ -62,6 +62,20 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerPayload))
                 .andExpect(status().isConflict());
+
+        // Supplying ADMIN role on public registration still provisions INTERN
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Escalation Attempt",
+                                  "email": "admin-attempt@silo.dev",
+                                  "password": "password123",
+                                  "role": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("INTERN"));
 
         // Valid login returns 200 OK with JWT
         mockMvc.perform(post("/api/auth/login")
@@ -74,7 +88,7 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Backend Engineer"))
-                .andExpect(jsonPath("$.role").value("BACKEND"))
+                .andExpect(jsonPath("$.role").value("INTERN"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
         // Wrong password returns 401 Unauthorized
