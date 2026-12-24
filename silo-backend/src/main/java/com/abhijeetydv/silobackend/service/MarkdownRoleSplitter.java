@@ -1,0 +1,111 @@
+package com.abhijeetydv.silobackend.service;
+
+import com.abhijeetydv.silobackend.model.Role;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.transformer.splitter.TokenTextSplitter;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Splits Markdown documents by section headers and inline {@code <!-- role: X -->} markers,
+ * then token-chunks each section while preserving RBAC metadata.
+ */
+@Component
+public class MarkdownRoleSplitter {
+
+    private static final Pattern ROLE_MARKER =
+            Pattern.compile("<!--\\s*role:\\s*(INTERN|BACKEND|ADMIN)\\s*-->", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HEADING =
+            Pattern.compile("^#{1,6}\\s+(.+)$");
+
+    private final TokenTextSplitter tokenSplitter = TokenTextSplitter.builder()
+            .withChunkSize(500)
+            .withMinChunkSizeChars(100)
+            .withMinChunkLengthToEmbed(10)
+            .withKeepSeparator(true)
+            .build();
+
+    public List<Document> split(String markdown, UUID documentId, String fileName, Role defaultRole) {
+        Role fallbackRole = defaultRole != null ? defaultRole : Role.ADMIN;
+        List<SectionSlice> slices = parseSlices(markdown, fileName, fallbackRole);
+
+        List<Document> result = new ArrayList<>();
+        int chunkIndex = 0;
+
+        for (SectionSlice slice : slices) {
+            List<Document> splitDocs = tokenSplitter.split(new Document(slice.content()));
+            for (Document chunk : splitDocs) {
+                String text = chunk.getText();
+                if (text == null || text.isBlank()) {
+                    continue;
+                }
+                Map<String, Object> metadata = new HashMap<>();
+                metadata.put("documentId", documentId.toString());
+                metadata.put("fileName", fileName);
+                metadata.put("sectionTitle", slice.sectionTitle());
+                metadata.put("role", slice.role().name());
+                metadata.put("chunkIndex", chunkIndex++);
+                result.add(new Document(text, metadata));
+            }
+        }
+        return result;
+    }
+
+    private List<SectionSlice> parseSlices(String markdown, String defaultTitle, Role initialRole) {
+        List<SectionSlice> slices = new ArrayList<>();
+        StringBuilder buffer = new StringBuilder();
+        Role currentRole = initialRole;
+        String currentTitle = defaultTitle;
+
+        for (String line : markdown.split("\\R")) {
+            Matcher roleMatcher = ROLE_MARKER.matcher(line);
+            if (roleMatcher.find()) {
+                // Only flush if the buffer already has body content; a preceding heading alone belongs to this role.
+                if (hasBodyContent(buffer)) {
+                    flushBuffer(slices, buffer, currentTitle, currentRole);
+                }
+                currentRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
+                continue;
+            }
+
+            Matcher headingMatcher = HEADING.matcher(line.trim());
+            if (headingMatcher.matches()) {
+                flushBuffer(slices, buffer, currentTitle, currentRole);
+                currentTitle = headingMatcher.group(1).trim();
+            }
+
+            buffer.append(line).append('\n');
+        }
+
+        flushBuffer(slices, buffer, currentTitle, currentRole);
+        return slices;
+    }
+
+    private boolean hasBodyContent(StringBuilder buffer) {
+        for (String line : buffer.toString().split("\\R")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty() && !HEADING.matcher(trimmed).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void flushBuffer(List<SectionSlice> slices, StringBuilder buffer, String title, Role role) {
+        String text = buffer.toString().trim();
+        buffer.setLength(0);
+        if (!text.isEmpty()) {
+            slices.add(new SectionSlice(title, role, text));
+        }
+    }
+
+    private record SectionSlice(String sectionTitle, Role role, String content) {}
+}

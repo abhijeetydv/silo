@@ -1,0 +1,64 @@
+package com.abhijeetydv.silobackend.service;
+
+import com.abhijeetydv.silobackend.model.Role;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.document.Document;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class MarkdownRoleSplitterTest {
+
+    private final MarkdownRoleSplitter splitter = new MarkdownRoleSplitter();
+
+    @Test
+    void splitsMarkdownByInlineRoleMarkersAndSectionHeaders() {
+        String md = """
+                ## Local Setup
+                <!-- role: INTERN -->
+                Run docker compose up -d to start Postgres locally.
+
+                <!-- role: BACKEND -->
+                ## Staging Debugging
+                Use kubectl logs -n staging to inspect API pods.
+
+                <!-- role: ADMIN -->
+                ## Production Database Reset
+                Never run DROP SCHEMA in production without a snapshot.
+                """;
+
+        UUID docId = UUID.randomUUID();
+        List<Document> chunks = splitter.split(md, docId, "runbook.md", Role.ADMIN);
+
+        assertEquals(3, chunks.size());
+
+        assertEquals("INTERN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Local Setup", chunks.get(0).getMetadata().get("sectionTitle"));
+        assertEquals(0, chunks.get(0).getMetadata().get("chunkIndex"));
+        assertEquals(docId.toString(), chunks.get(0).getMetadata().get("documentId"));
+
+        assertEquals("BACKEND", chunks.get(1).getMetadata().get("role"));
+        assertEquals("Staging Debugging", chunks.get(1).getMetadata().get("sectionTitle"));
+        assertEquals(1, chunks.get(1).getMetadata().get("chunkIndex"));
+
+        assertEquals("ADMIN", chunks.get(2).getMetadata().get("role"));
+        assertEquals("Production Database Reset", chunks.get(2).getMetadata().get("sectionTitle"));
+        assertEquals(2, chunks.get(2).getMetadata().get("chunkIndex"));
+    }
+
+    @Test
+    void defaultsToAdminWhenDefaultRoleIsNull() {
+        String md = """
+                ## Secret Rotation
+                Rotate production keys every 90 days.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "secrets.md", null);
+
+        assertEquals(1, chunks.size());
+        assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Secret Rotation", chunks.get(0).getMetadata().get("sectionTitle"));
+    }
+}
