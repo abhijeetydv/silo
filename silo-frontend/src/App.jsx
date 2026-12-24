@@ -4,6 +4,7 @@ import AuthForm from "./components/AuthForm";
 import ChatPanel from "./components/ChatPanel";
 import CitationDrawer from "./components/CitationDrawer";
 import DocsPanel from "./components/DocsPanel";
+import SiloLogo from "./components/SiloLogo";
 
 export default function App() {
   const [auth, setAuth] = useState(() => getStoredAuth());
@@ -29,10 +30,7 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
-          <div className="brand-header">
-            <span className="brand-dot" />
-            <strong>Silo</strong>
-          </div>
+          <SiloLogo size={24} />
           <nav className="nav-tabs">
             <button
               type="button"

@@ -1,7 +1,12 @@
 import { useState } from "react";
 import api from "../api/client";
+import SiloLogo from "./SiloLogo";
 
-const ROLES = ["INTERN", "BACKEND", "ADMIN"];
+const ROLE_SPECS = [
+  { code: "01", role: "INTERN", scope: "INTERN CHUNKS ONLY", desc: "Local setup & onboarding" },
+  { code: "02", role: "BACKEND", scope: "INTERN + BACKEND", desc: "Internal APIs & staging" },
+  { code: "03", role: "ADMIN", scope: "ALL + INGESTION", desc: "Prod runbooks & uploads" },
+];
 
 export default function AuthForm({ onAuthSuccess }) {
   const [mode, setMode] = useState("login");
@@ -29,72 +34,147 @@ export default function AuthForm({ onAuthSuccess }) {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card">
-        <div className="brand-header">
-          <span className="brand-dot" />
-          <h1>Silo</h1>
+    <div className="swiss-auth-shell">
+      <header className="swiss-auth-topbar">
+        <SiloLogo size={26} />
+        <div className="mono-meta">
+          <span>SYS // RBAC-RAG</span>
+          <span className="meta-divider">/</span>
+          <span>PGVECTOR ISOLATION</span>
         </div>
-        <p className="subtitle">Role-isolated engineering docs &amp; verifiable AI citations</p>
+      </header>
 
-        <div className="auth-tabs">
-          <button
-            type="button"
-            className={mode === "login" ? "active" : ""}
-            onClick={() => { setMode("login"); setError(""); }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className={mode === "register" ? "active" : ""}
-            onClick={() => { setMode("register"); setError(""); }}
-          >
-            Register
-          </button>
-        </div>
+      <div className="swiss-auth-grid">
+        <section className="swiss-hero-pane">
+          <div className="hero-kicker mono-meta">
+            <span className="accent-square" />
+            <span>00 — ZERO CROSS-ROLE LEAKAGE</span>
+          </div>
 
-        <form onSubmit={handleSubmit} className="auth-form">
-          <label>
-            Email
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="engineer@company.com"
-            />
-          </label>
+          <h1 className="swiss-display">
+            ROLE-ISOLATED
+            <br />
+            ENGINEERING
+            <br />
+            DOCS<span className="accent-dot">.</span>
+          </h1>
 
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </label>
+          <p className="swiss-lead">
+            Query internal runbooks with verifiable PostgreSQL citations. Permissions are enforced
+            at vector retrieval before any context reaches the model.
+          </p>
 
-          {mode === "register" && (
-            <label>
-              Role (MVP Demo)
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
+          <div className="role-matrix">
+            <div className="matrix-header mono-meta">
+              <span>ACCESS HIERARCHY</span>
+              <span>RETRIEVAL SCOPE</span>
+            </div>
+            {ROLE_SPECS.map((item) => (
+              <div key={item.role} className="matrix-row">
+                <div className="matrix-role">
+                  <span className="mono-meta muted">{item.code}</span>
+                  <strong>{item.role}</strong>
+                </div>
+                <div className="matrix-scope">
+                  <span className="mono-meta">{item.scope}</span>
+                  <span className="matrix-desc">{item.desc}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="swiss-form-pane">
+          <div className="form-pane-header mono-meta">
+            <span>01 — CREDENTIAL GATE</span>
+            <span>STATELESS JWT</span>
+          </div>
+
+          <div className="swiss-tabs">
+            <button
+              type="button"
+              className={mode === "login" ? "active" : ""}
+              onClick={() => {
+                setMode("login");
+                setError("");
+              }}
+            >
+              <span className="mono-meta">01</span> SIGN IN
+            </button>
+            <button
+              type="button"
+              className={mode === "register" ? "active" : ""}
+              onClick={() => {
+                setMode("register");
+                setError("");
+              }}
+            >
+              <span className="mono-meta">02</span> REGISTER
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="swiss-form">
+            <label className="swiss-field">
+              <span className="mono-meta">EMAIL_ADDRESS</span>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="engineer@company.com"
+              />
             </label>
-          )}
 
-          {error && <div className="error-banner">{error}</div>}
+            <label className="swiss-field">
+              <span className="mono-meta">PASSWORD</span>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </label>
 
-          <button type="submit" className="primary-btn" disabled={loading}>
-            {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
-          </button>
-        </form>
+            {mode === "register" && (
+              <div className="swiss-field">
+                <span className="mono-meta">ACCESS_ROLE (DEMO)</span>
+                <div className="role-selector">
+                  {ROLE_SPECS.map((item) => (
+                    <button
+                      key={item.role}
+                      type="button"
+                      className={role === item.role ? "role-option active" : "role-option"}
+                      onClick={() => setRole(item.role)}
+                    >
+                      <span className="mono-meta">{item.code}</span>
+                      <strong>{item.role}</strong>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {error && <div className="swiss-error mono-meta">ERR // {error}</div>}
+
+            <button type="submit" className="swiss-submit-btn" disabled={loading}>
+              <span>
+                {loading
+                  ? "VERIFYING..."
+                  : mode === "login"
+                  ? "AUTHENTICATE"
+                  : "PROVISION ACCOUNT"}
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+
+          <div className="form-pane-footer mono-meta muted">
+            <span>CHUNK-LEVEL RBAC</span>
+            <span>X:01 Y:02</span>
+          </div>
+        </section>
       </div>
     </div>
   );
