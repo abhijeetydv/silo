@@ -32,6 +32,7 @@ public class AuthService {
         }
 
         User user = User.builder()
+                .name(request.name().trim())
                 .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.password()))
                 .role(request.role())
@@ -39,7 +40,7 @@ public class AuthService {
         userRepository.save(user);
 
         String token = jwtService.generateToken(user.getEmail(), user.getRole());
-        return new AuthResponse(token, user.getEmail(), user.getRole());
+        return new AuthResponse(token, user.getName(), user.getEmail(), user.getRole());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -52,6 +53,6 @@ public class AuthService {
         }
 
         String token = jwtService.generateToken(user.getEmail(), user.getRole());
-        return new AuthResponse(token, user.getEmail(), user.getRole());
+        return new AuthResponse(token, user.getName(), user.getEmail(), user.getRole());
     }
 }

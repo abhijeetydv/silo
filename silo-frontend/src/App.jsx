@@ -53,7 +53,7 @@ export default function App() {
         </div>
 
         <div className="topbar-right">
-          <span className="user-email">{auth.email}</span>
+          <span className="user-email">{auth.name || auth.email}</span>
           <span className={`role-badge role-${auth.role.toLowerCase()}`}>{auth.role}</span>
           <button type="button" className="ghost-btn" onClick={handleLogout}>
             Sign Out

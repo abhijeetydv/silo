@@ -10,6 +10,7 @@ const ROLE_SPECS = [
 
 export default function AuthForm({ onAuthSuccess }) {
   const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("INTERN");
@@ -22,7 +23,8 @@ export default function AuthForm({ onAuthSuccess }) {
     setLoading(true);
     try {
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload = mode === "login" ? { email, password } : { email, password, role };
+      const payload =
+        mode === "login" ? { email, password } : { name, email, password, role };
       const { data } = await api.post(endpoint, payload);
       onAuthSuccess(data);
     } catch (err) {
@@ -114,6 +116,20 @@ export default function AuthForm({ onAuthSuccess }) {
           </div>
 
           <form onSubmit={handleSubmit} className="swiss-form">
+            {mode === "register" && (
+              <label className="swiss-field">
+                <span className="mono-meta">FULL_NAME</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ada Lovelace"
+                />
+              </label>
+            )}
+
             <label className="swiss-field">
               <span className="mono-meta">EMAIL_ADDRESS</span>
               <input

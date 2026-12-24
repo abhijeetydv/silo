@@ -41,6 +41,7 @@ class AuthControllerTest {
     void registerAndLoginReturnJwtAndEnforceProtectedRoutes() throws Exception {
         String registerPayload = """
                 {
+                  "name": "Backend Engineer",
                   "email": "backend@silo.dev",
                   "password": "password123",
                   "role": "BACKEND"
@@ -51,6 +52,7 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerPayload))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Backend Engineer"))
                 .andExpect(jsonPath("$.email").value("backend@silo.dev"))
                 .andExpect(jsonPath("$.role").value("BACKEND"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
@@ -71,6 +73,7 @@ class AuthControllerTest {
                                 }
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Backend Engineer"))
                 .andExpect(jsonPath("$.role").value("BACKEND"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
