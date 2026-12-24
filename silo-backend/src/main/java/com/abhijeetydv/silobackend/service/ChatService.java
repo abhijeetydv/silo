@@ -3,6 +3,8 @@ package com.abhijeetydv.silobackend.service;
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
 import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.User;
+import com.abhijeetydv.silobackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
@@ -43,12 +45,17 @@ public class ChatService {
 
     private final VectorStore vectorStore;
     private final ChatClient chatClient;
+    private final UserRepository userRepository;
 
-    public ChatResponse ask(String question, Role callerRole) {
+    public ChatResponse ask(String question, String callerEmail, Role callerRole) {
         if (question != null && GREETING_PATTERN.matcher(question.trim()).matches()) {
+            String name = callerEmail == null ? null : userRepository.findByEmail(callerEmail)
+                    .map(User::getName)
+                    .filter(n -> !n.isBlank())
+                    .orElse(null);
+            String greeting = name != null ? "Hi " + name + "!" : "Hi!";
             return new ChatResponse(
-                    "Hi! I'm Silo, your engineering docs assistant (role: " + callerRole.name()
-                            + "). Ask me a question about the docs or runbooks you're authorized to access.",
+                    greeting + " I'm Silo, your engineering docs assistant. Ask me a question about the docs or runbooks.",
                     List.of(),
                     false);
         }

@@ -27,6 +27,6 @@ public class ChatController {
     public ResponseEntity<ChatResponse> chat(
             @Valid @RequestBody ChatRequest request,
             @AuthenticationPrincipal JwtPrincipal principal) {
-        return ResponseEntity.ok(chatService.ask(request.question(), principal.role()));
+        return ResponseEntity.ok(chatService.ask(request.question(), principal.email(), principal.role()));
     }
 }

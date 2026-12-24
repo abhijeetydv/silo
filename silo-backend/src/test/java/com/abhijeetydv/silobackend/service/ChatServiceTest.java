@@ -2,6 +2,8 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.User;
+import com.abhijeetydv.silobackend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -13,6 +15,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,12 +34,15 @@ class ChatServiceTest {
     @Mock
     private ChatClient chatClient;
 
+    @Mock
+    private UserRepository userRepository;
+
     @Test
     void shortCircuitsWithoutCallingLlmWhenNoPermittedChunksMatch() {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 
-        ChatService chatService = new ChatService(vectorStore, chatClient);
-        ChatResponse response = chatService.ask("How do I reset the prod DB?", Role.INTERN);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository);
+        ChatResponse response = chatService.ask("How do I reset the prod DB?", "intern@silo.dev", Role.INTERN);
 
         assertTrue(response.insufficientContext());
         assertTrue(response.citations().isEmpty());
@@ -51,7 +57,7 @@ class ChatServiceTest {
 
     @Test
     void buildsDeterministicRoleFilterExpressions() {
-        ChatService chatService = new ChatService(vectorStore, chatClient);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository);
 
         assertEquals(
                 new FilterExpressionBuilder().in("role", "INTERN").build(),
@@ -66,13 +72,17 @@ class ChatServiceTest {
 
     @Test
     void respondsNaturallyToSimpleGreetingsWithoutVectorSearch() {
-        ChatService chatService = new ChatService(vectorStore, chatClient);
+        when(userRepository.findByEmail("ada@silo.dev"))
+                .thenReturn(Optional.of(User.builder().name("Ada").email("ada@silo.dev").role(Role.INTERN).build()));
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository);
 
-        ChatResponse response = chatService.ask("hi", Role.INTERN);
+        ChatResponse response = chatService.ask("hi", "ada@silo.dev", Role.INTERN);
 
         assertFalse(response.insufficientContext());
         assertTrue(response.citations().isEmpty());
-        assertTrue(response.answer().contains("INTERN"));
+        assertEquals(
+                "Hi Ada! I'm Silo, your engineering docs assistant. Ask me a question about the docs or runbooks.",
+                response.answer());
         verifyNoInteractions(vectorStore, chatClient);
     }
 }
