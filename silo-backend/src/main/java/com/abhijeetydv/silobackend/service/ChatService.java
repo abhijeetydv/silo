@@ -63,16 +63,7 @@ public class ChatService {
                     false);
         }
 
-        Filter.Expression roleFilter = buildRoleFilter(callerRole);
-
-        VectorStoreDocumentRetriever retriever = VectorStoreDocumentRetriever.builder()
-                .vectorStore(vectorStore)
-                .similarityThreshold(SIMILARITY_THRESHOLD)
-                .topK(TOP_K)
-                .filterExpression(roleFilter)
-                .build();
-
-        List<Document> retrieved = retriever.retrieve(new Query(question));
+        List<Document> retrieved = retrieveAuthorizedChunks(question, callerRole);
         if (retrieved == null || retrieved.isEmpty()) {
             return new ChatResponse(INSUFFICIENT_CONTEXT_MSG, List.of(), true);
         }
@@ -153,6 +144,17 @@ public class ChatService {
             return trimmed;
         }
         return trimmed.substring(0, SNIPPET_MAX_CHARS) + "...";
+    }
+
+    List<Document> retrieveAuthorizedChunks(String question, Role callerRole) {
+        Filter.Expression roleFilter = buildRoleFilter(callerRole);
+        VectorStoreDocumentRetriever retriever = VectorStoreDocumentRetriever.builder()
+                .vectorStore(vectorStore)
+                .similarityThreshold(SIMILARITY_THRESHOLD)
+                .topK(TOP_K)
+                .filterExpression(roleFilter)
+                .build();
+        return retriever.retrieve(new Query(question));
     }
 
     Filter.Expression buildRoleFilter(Role callerRole) {
