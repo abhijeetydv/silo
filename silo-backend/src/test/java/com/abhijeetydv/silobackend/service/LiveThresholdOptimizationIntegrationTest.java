@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Controlled live experiment comparing pgvector similarity thresholds (0.35..0.60) at fixed topK=5.
  * Run with: ./mvnw test -Dtest=LiveThresholdOptimizationIntegrationTest -Dsilo.live.eval=true
  */
-@SpringBootTest
+@SpringBootTest(properties = "silo.rag.similarity-threshold=0.35")
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "silo.live.eval", matches = "true")
 class LiveThresholdOptimizationIntegrationTest {

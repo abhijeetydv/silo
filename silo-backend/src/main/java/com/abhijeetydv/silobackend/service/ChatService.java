@@ -13,6 +13,7 @@ import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -26,10 +27,8 @@ import java.util.regex.Pattern;
  * Role-isolated RAG Q&A service. Enforces RBAC at vector retrieval time before any context reaches the LLM.
  */
 @Service
-@RequiredArgsConstructor
 public class ChatService {
 
-    private static final double SIMILARITY_THRESHOLD = 0.35;
     private static final int TOP_K = 5;
     private static final int SNIPPET_MAX_CHARS = 200;
     private static final Pattern GREETING_PATTERN = Pattern.compile(
@@ -49,6 +48,26 @@ public class ChatService {
     private final VectorStore vectorStore;
     private final ChatClient chatClient;
     private final UserRepository userRepository;
+    private final double similarityThreshold;
+
+    public ChatService(
+            VectorStore vectorStore,
+            ChatClient chatClient,
+            UserRepository userRepository,
+            @Value("${silo.rag.similarity-threshold}") double similarityThreshold) {
+        this.vectorStore = vectorStore;
+        this.chatClient = chatClient;
+        this.userRepository = userRepository;
+        this.similarityThreshold = validateSimilarityThreshold(similarityThreshold);
+    }
+
+    private static double validateSimilarityThreshold(double threshold) {
+        if (!Double.isFinite(threshold) || threshold < 0.0 || threshold > 1.0) {
+            throw new IllegalArgumentException(
+                    "silo.rag.similarity-threshold must be a finite number in [0.0, 1.0], got: " + threshold);
+        }
+        return threshold;
+    }
 
     public ChatResponse ask(String question, String callerEmail, Role callerRole) {
         if (question != null && GREETING_PATTERN.matcher(question.trim()).matches()) {
@@ -150,7 +169,7 @@ public class ChatService {
         Filter.Expression roleFilter = buildRoleFilter(callerRole);
         VectorStoreDocumentRetriever retriever = VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
-                .similarityThreshold(SIMILARITY_THRESHOLD)
+                .similarityThreshold(similarityThreshold)
                 .topK(TOP_K)
                 .filterExpression(roleFilter)
                 .build();
