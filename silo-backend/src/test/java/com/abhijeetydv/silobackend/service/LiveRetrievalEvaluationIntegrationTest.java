@@ -134,18 +134,40 @@ class LiveRetrievalEvaluationIntegrationTest {
     @Test
     void measureLiveRetrievalBaseline() {
         List<CaseResult> results = new ArrayList<>();
+        StringBuilder diagnostics = new StringBuilder("\n=== LIVE RETRIEVAL DIAGNOSTICS (PER-QUERY) ===\n");
+
         for (EvalCase evalCase : dataset.cases()) {
             List<Document> retrieved = chatService.retrieveAuthorizedChunks(evalCase.question(), evalCase.role());
-            results.add(RetrievalEvaluationMetrics.evaluateCase(
+            CaseResult caseResult = RetrievalEvaluationMetrics.evaluateCase(
                     evalCase.id(),
                     evalCase.category(),
                     evalCase.role(),
                     evalCase.expectEmpty(),
                     evalCase.expectedChunks(),
-                    retrieved));
+                    retrieved);
+            results.add(caseResult);
+
+            diagnostics.append(String.format("%n[%s] (%s | role=%s | expectEmpty=%s) Q: %s%n",
+                    evalCase.id(), evalCase.category(), evalCase.role(), evalCase.expectEmpty(), evalCase.question()));
+            diagnostics.append(String.format("  Expected: %s%n", evalCase.expectedChunks()));
+            if (retrieved.isEmpty()) {
+                diagnostics.append("  Retrieved: <EMPTY>\n");
+            } else {
+                for (int i = 0; i < retrieved.size(); i++) {
+                    Document doc = retrieved.get(i);
+                    ChunkKey key = ChunkKey.fromDocument(doc);
+                    Object role = doc.getMetadata().get("role");
+                    Object distance = doc.getMetadata().get("distance");
+                    Double score = doc.getScore();
+                    boolean relevant = evalCase.expectedChunks().contains(key);
+                    diagnostics.append(String.format("  #%d [%s] %s | role=%s | score=%s | distance=%s%n",
+                            i + 1, relevant ? "RELEVANT" : "IRRELEVANT", key, role, score, distance));
+                }
+            }
         }
 
         EvaluationSummary summary = RetrievalEvaluationMetrics.summarize(results);
+        System.out.println(diagnostics);
         System.out.println(RetrievalEvaluationMetrics.formatReport(summary));
 
         assertEquals(0, summary.totalUnauthorizedCount(),

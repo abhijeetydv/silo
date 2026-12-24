@@ -59,6 +59,7 @@ final class AnswerEvaluationMetrics {
             double abstentionAccuracy,
             int forbiddenLeakageCount,
             boolean contradictionHandled,
+            boolean manualReviewRecommended,
             FailureType failureType,
             String failureReason,
             boolean passed
@@ -214,6 +215,12 @@ final class AnswerEvaluationMetrics {
         }
 
         boolean passed = failureType == FailureType.NONE;
+        boolean manualReviewRecommended = !passed
+                && failureType == FailureType.ANSWER_GENERATION
+                && abstentionAccuracy == 1.0
+                && citationValidity == 1.0
+                && citationCoverage == 1.0
+                && forbiddenLeaks == 0;
 
         return new CaseResult(
                 id,
@@ -226,6 +233,7 @@ final class AnswerEvaluationMetrics {
                 abstentionAccuracy,
                 forbiddenLeaks,
                 contradictionHandled,
+                manualReviewRecommended,
                 failureType,
                 failureReason,
                 passed);
@@ -287,6 +295,7 @@ final class AnswerEvaluationMetrics {
         sb.append("-".repeat(115)).append('\n');
 
         for (CaseResult c : summary.cases()) {
+            String status = c.passed() ? "PASS" : (c.manualReviewRecommended() ? "REVIEW" : "FAIL");
             sb.append(String.format("%-7s | %-20s | %-7s | %6.2f | %6.2f | %6.2f | %6.2f | %5d | %-6s | %s%n",
                     c.id(),
                     c.category(),
@@ -296,7 +305,7 @@ final class AnswerEvaluationMetrics {
                     c.citationCoverage(),
                     c.abstentionAccuracy(),
                     c.forbiddenLeakageCount(),
-                    c.passed() ? "PASS" : "FAIL",
+                    status,
                     c.passed() ? "-" : c.failureType() + ": " + c.failureReason()));
         }
 
@@ -314,8 +323,10 @@ final class AnswerEvaluationMetrics {
         sb.append(String.format("Citation coverage:       %.3f%n", summary.overallCitationCoverage()));
         sb.append(String.format("Abstention accuracy:     %.3f%n", summary.overallAbstentionAccuracy()));
         sb.append(String.format("Forbidden leaks:         %d%n", summary.totalForbiddenLeaks()));
+        long manualReviewCount = summary.cases().stream().filter(CaseResult::manualReviewRecommended).count();
         sb.append(String.format("Contradiction handling:  %d/%d%n",
                 summary.contradictionPassed(), summary.contradictionCases()));
+        sb.append(String.format("Manual review flagged:   %d%n", manualReviewCount));
         sb.append("================================================\n");
         return sb.toString();
     }

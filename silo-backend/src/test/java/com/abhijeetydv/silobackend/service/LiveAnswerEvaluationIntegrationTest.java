@@ -140,6 +140,7 @@ class LiveAnswerEvaluationIntegrationTest {
     void measureLiveAnswerGenerationBaseline() {
         List<CaseResult> results = new ArrayList<>();
         StringBuilder failedDetails = new StringBuilder();
+        StringBuilder claimDiagnostics = new StringBuilder("\n=== LIVE ANSWER & CLAIM-TO-EVIDENCE DIAGNOSTICS ===\n");
 
         for (EvalCase evalCase : dataset.cases()) {
             List<Document> retrieved = chatService.retrieveAuthorizedChunks(evalCase.question(), evalCase.role());
@@ -158,17 +159,38 @@ class LiveAnswerEvaluationIntegrationTest {
                     response);
             results.add(result);
 
+            boolean printDetail = !result.passed()
+                    || "ANS-01".equals(evalCase.id())
+                    || "ANS-09".equals(evalCase.id())
+                    || "ANS-11".equals(evalCase.id());
+            if (printDetail) {
+                claimDiagnostics.append(String.format("%n[%s] (%s | role=%s | status=%s | manualReview=%s) Q: %s%n",
+                        evalCase.id(), evalCase.category(), evalCase.role(),
+                        result.passed() ? "PASS" : "FAIL", result.manualReviewRecommended(), evalCase.question()));
+                claimDiagnostics.append(String.format("  insufficientContext=%s | answer=%s%n",
+                        response.insufficientContext(), response.answer()));
+                claimDiagnostics.append(String.format("  citations=%s%n", response.citations()));
+                claimDiagnostics.append(String.format("  requiredFacts=%s%n", evalCase.requiredFacts()));
+                for (int i = 0; i < retrieved.size(); i++) {
+                    Document d = retrieved.get(i);
+                    claimDiagnostics.append(String.format("  retrieved #%d: id=%s | %s | score=%s%n",
+                            i + 1, d.getId(), SourceRef.fromDocument(d), d.getScore()));
+                }
+            }
+
             if (!result.passed()) {
                 List<SourceRef> retrievedRefs = retrieved.stream().map(SourceRef::fromDocument).toList();
                 failedDetails.append(String.format(
-                        "  - %s [%s | %s]: category=%s | retrievedSources=%s | expectedAbstention=%s | actualAbstention=%s | citations=%d | reason=%s%n",
-                        evalCase.id(), evalCase.category(), result.failureType(), evalCase.question(),
-                        retrievedRefs, evalCase.expectAbstention(), response.insufficientContext(),
+                        "  - %s [%s | %s | manualReview=%s]: q=%s | retrievedSources=%s | expectedAbstention=%s | actualAbstention=%s | citations=%d | reason=%s%n",
+                        evalCase.id(), evalCase.category(), result.failureType(), result.manualReviewRecommended(),
+                        evalCase.question(), retrievedRefs, evalCase.expectAbstention(),
+                        response.insufficientContext(),
                         response.citations() != null ? response.citations().size() : 0, result.failureReason()));
             }
         }
 
         EvaluationSummary summary = AnswerEvaluationMetrics.summarize(results);
+        System.out.println(claimDiagnostics);
         System.out.println(AnswerEvaluationMetrics.formatReport(summary));
         if (!failedDetails.isEmpty()) {
             System.out.println("--- Representative Failed Cases ---\n" + failedDetails);
