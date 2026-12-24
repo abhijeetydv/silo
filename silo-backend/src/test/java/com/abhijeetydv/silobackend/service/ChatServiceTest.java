@@ -15,6 +15,7 @@ import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -61,5 +62,17 @@ class ChatServiceTest {
         assertEquals(
                 new FilterExpressionBuilder().in("role", "INTERN", "BACKEND", "ADMIN").build(),
                 chatService.buildRoleFilter(Role.ADMIN));
+    }
+
+    @Test
+    void respondsNaturallyToSimpleGreetingsWithoutVectorSearch() {
+        ChatService chatService = new ChatService(vectorStore, chatClient);
+
+        ChatResponse response = chatService.ask("hi", Role.INTERN);
+
+        assertFalse(response.insufficientContext());
+        assertTrue(response.citations().isEmpty());
+        assertTrue(response.answer().contains("INTERN"));
+        verifyNoInteractions(vectorStore, chatClient);
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -26,6 +27,9 @@ public class ChatService {
 
     private static final double SIMILARITY_THRESHOLD = 0.55;
     private static final int TOP_K = 5;
+    private static final Pattern GREETING_PATTERN = Pattern.compile(
+            "^(hi|hello|hey|yo|sup|good\\s+(morning|afternoon|evening)|thanks|thank\\s+you|help)[!?.\\s]*$",
+            Pattern.CASE_INSENSITIVE);
     private static final String INSUFFICIENT_CONTEXT_MSG =
             "I don't have authorized information to answer that.";
 
@@ -41,6 +45,14 @@ public class ChatService {
     private final ChatClient chatClient;
 
     public ChatResponse ask(String question, Role callerRole) {
+        if (question != null && GREETING_PATTERN.matcher(question.trim()).matches()) {
+            return new ChatResponse(
+                    "Hi! I'm Silo, your engineering docs assistant (role: " + callerRole.name()
+                            + "). Ask me a question about the docs or runbooks you're authorized to access.",
+                    List.of(),
+                    false);
+        }
+
         Filter.Expression roleFilter = buildRoleFilter(callerRole);
 
         VectorStoreDocumentRetriever retriever = VectorStoreDocumentRetriever.builder()
