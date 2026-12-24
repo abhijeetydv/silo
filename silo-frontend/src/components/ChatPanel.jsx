@@ -53,9 +53,6 @@ export default function ChatPanel({ userRole, onSelectCitation }) {
         {messages.map((msg, idx) => (
           <div key={idx} className={`message ${msg.sender}`}>
             <div className="message-bubble">
-              {msg.insufficientContext && (
-                <span className="restricted-pill">No authorized context</span>
-              )}
               <p className="message-text">{msg.text}</p>
 
               {msg.citations?.length > 0 && (

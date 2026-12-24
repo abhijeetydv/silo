@@ -523,18 +523,6 @@ select:focus {
   line-height: 1.55;
 }
 
-.restricted-pill {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  background: var(--accent);
-  color: var(--surface);
-  padding: 2px 8px;
-  margin-bottom: 8px;
-}
-
 .citations-row {
   display: flex;
   flex-wrap: wrap;
