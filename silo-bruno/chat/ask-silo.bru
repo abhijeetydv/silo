@@ -1,0 +1,27 @@
+meta {
+  name: Ask Silo
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/chat
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "question": "How do I start the local Postgres container?"
+  }
+}
+
+script:post-response {
+  if (res.status === 200 && res.body?.citations?.length > 0) {
+    bru.setEnvVar("chunkId", res.body.citations[0].chunkId);
+  }
+}
