@@ -1,0 +1,65 @@
+package com.abhijeetydv.silobackend.service;
+
+import com.abhijeetydv.silobackend.dto.ChatResponse;
+import com.abhijeetydv.silobackend.model.Role;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ChatServiceTest {
+
+    @Mock
+    private VectorStore vectorStore;
+
+    @Mock
+    private ChatClient chatClient;
+
+    @Test
+    void shortCircuitsWithoutCallingLlmWhenNoPermittedChunksMatch() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+
+        ChatService chatService = new ChatService(vectorStore, chatClient);
+        ChatResponse response = chatService.ask("How do I reset the prod DB?", Role.INTERN);
+
+        assertTrue(response.insufficientContext());
+        assertTrue(response.citations().isEmpty());
+        verifyNoInteractions(chatClient);
+
+        ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(vectorStore).similaritySearch(captor.capture());
+        assertEquals(
+                new FilterExpressionBuilder().in("role", "INTERN").build(),
+                captor.getValue().getFilterExpression());
+    }
+
+    @Test
+    void buildsDeterministicRoleFilterExpressions() {
+        ChatService chatService = new ChatService(vectorStore, chatClient);
+
+        assertEquals(
+                new FilterExpressionBuilder().in("role", "INTERN").build(),
+                chatService.buildRoleFilter(Role.INTERN));
+        assertEquals(
+                new FilterExpressionBuilder().in("role", "INTERN", "BACKEND").build(),
+                chatService.buildRoleFilter(Role.BACKEND));
+        assertEquals(
+                new FilterExpressionBuilder().in("role", "INTERN", "BACKEND", "ADMIN").build(),
+                chatService.buildRoleFilter(Role.ADMIN));
+    }
+}

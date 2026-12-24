@@ -1,5 +1,6 @@
 package com.abhijeetydv.silobackend.controller;
 
+import com.abhijeetydv.silobackend.dto.ChunkDetailResponse;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
 import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.security.JwtService.JwtPrincipal;
@@ -42,6 +43,13 @@ public class DocumentController {
     @GetMapping
     public ResponseEntity<List<DocumentSummaryResponse>> list(@AuthenticationPrincipal JwtPrincipal principal) {
         return ResponseEntity.ok(documentService.listAccessible(principal.role()));
+    }
+
+    @GetMapping("/chunks/{chunkId}")
+    public ResponseEntity<ChunkDetailResponse> getChunk(
+            @PathVariable UUID chunkId,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return ResponseEntity.ok(documentService.getChunkById(chunkId, principal.role()));
     }
 
     @DeleteMapping("/{documentId}")

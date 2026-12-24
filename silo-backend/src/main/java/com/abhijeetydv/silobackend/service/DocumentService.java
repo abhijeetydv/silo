@@ -1,11 +1,14 @@
 package com.abhijeetydv.silobackend.service;
 
+import com.abhijeetydv.silobackend.dto.ChunkDetailResponse;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
 import com.abhijeetydv.silobackend.model.DocumentRecord;
 import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
@@ -13,6 +16,7 @@ import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -38,6 +42,8 @@ public class DocumentService {
     private final UserRepository userRepository;
     private final MarkdownRoleSplitter markdownRoleSplitter;
     private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
 
     private final TokenTextSplitter pdfSplitter = TokenTextSplitter.builder()
             .withChunkSize(500)
@@ -87,6 +93,47 @@ public class DocumentService {
                 .stream()
                 .map(DocumentSummaryResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ChunkDetailResponse getChunkById(UUID chunkId, Role callerRole) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id::text AS id, content, metadata::text AS metadata FROM vector_store WHERE id = ?",
+                chunkId);
+
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Chunk not found");
+        }
+
+        Map<String, Object> row = rows.get(0);
+        Map<String, Object> metadata = parseMetadata((String) row.get("metadata"));
+
+        String roleValue = String.valueOf(metadata.getOrDefault("role", Role.ADMIN.name()));
+        Role chunkRole = Role.valueOf(roleValue);
+        if (!callerRole.canAccess(chunkRole)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to access this chunk");
+        }
+
+        Integer chunkIndex = metadata.get("chunkIndex") instanceof Number n ? n.intValue() : null;
+        return new ChunkDetailResponse(
+                (String) row.get("id"),
+                String.valueOf(metadata.getOrDefault("documentId", "")),
+                String.valueOf(metadata.getOrDefault("fileName", "")),
+                String.valueOf(metadata.getOrDefault("sectionTitle", "")),
+                chunkRole.name(),
+                chunkIndex,
+                (String) row.get("content"));
+    }
+
+    private Map<String, Object> parseMetadata(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (IOException ex) {
+            return Map.of();
+        }
     }
 
     @Transactional
