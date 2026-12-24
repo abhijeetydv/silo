@@ -15,6 +15,8 @@ import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -24,19 +26,25 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Handles document ingestion (Markdown & PDF), listing, and deletion across JPA and pgvector.
+ * Handles document ingestion (Markdown & PDF), deduplication, replacement, listing, and deletion.
  */
 @Service
 @RequiredArgsConstructor
 public class DocumentService {
+
+    private static final String UNIQUE_VIOLATION_SQL_STATE = "23505";
 
     private final DocumentRepository documentRepository;
     private final UserRepository userRepository;
@@ -58,33 +66,65 @@ public class DocumentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uploaded file must not be empty");
         }
 
-        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename().trim() : "untitled";
+        String fileName = normalizeFileName(file.getOriginalFilename());
         String lowerName = fileName.toLowerCase(Locale.ROOT);
         if (!lowerName.endsWith(".md") && !lowerName.endsWith(".pdf")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only .md and .pdf files are supported");
         }
 
+        byte[] bytes = readBytes(file);
+        String contentHash = sha256Hex(bytes);
+
         Role effectiveRole = defaultRole != null ? defaultRole : Role.ADMIN;
         User uploader = userRepository.findByEmail(uploaderEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Uploader not found"));
 
-        DocumentRecord record = documentRepository.save(DocumentRecord.builder()
-                .fileName(fileName)
-                .defaultRole(effectiveRole)
-                .uploadedBy(uploader)
-                .chunkCount(0)
-                .build());
-
-        List<Document> chunks = lowerName.endsWith(".md")
-                ? parseMarkdown(file, record.getId(), fileName, effectiveRole)
-                : parsePdf(file, record.getId(), fileName, effectiveRole);
-
-        if (!chunks.isEmpty()) {
-            vectorStore.add(chunks);
+        if (documentRepository.findByContentHash(contentHash).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Document with identical content already exists");
         }
 
-        record.setChunkCount(chunks.size());
-        return DocumentSummaryResponse.from(documentRepository.save(record));
+        // Parse and validate non-empty chunks before mutating any existing document or vector rows.
+        UUID placeholderId = UUID.randomUUID();
+        List<Document> chunks = lowerName.endsWith(".md")
+                ? parseMarkdown(bytes, placeholderId, fileName, effectiveRole)
+                : parsePdf(bytes, placeholderId, fileName, effectiveRole);
+
+        if (chunks.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Document produced zero indexable chunks");
+        }
+
+        documentRepository.findByFileName(fileName).ifPresent(existing -> {
+            vectorStore.delete(new FilterExpressionBuilder()
+                    .eq("documentId", existing.getId().toString())
+                    .build());
+            documentRepository.delete(existing);
+            documentRepository.flush();
+        });
+
+        DocumentRecord record;
+        try {
+            record = documentRepository.saveAndFlush(DocumentRecord.builder()
+                    .fileName(fileName)
+                    .contentHash(contentHash)
+                    .defaultRole(effectiveRole)
+                    .uploadedBy(uploader)
+                    .chunkCount(chunks.size())
+                    .build());
+        } catch (DataIntegrityViolationException ex) {
+            if (isContentHashUniqueViolation(ex)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Document with identical content already exists", ex);
+            }
+            throw ex;
+        }
+
+        String documentId = record.getId().toString();
+        for (Document chunk : chunks) {
+            chunk.getMetadata().put("documentId", documentId);
+        }
+        vectorStore.add(chunks);
+
+        return DocumentSummaryResponse.from(record);
     }
 
     @Transactional(readOnly = true)
@@ -125,17 +165,6 @@ public class DocumentService {
                 (String) row.get("content"));
     }
 
-    private Map<String, Object> parseMetadata(String json) {
-        if (json == null || json.isBlank()) {
-            return Map.of();
-        }
-        try {
-            return objectMapper.readValue(json, new TypeReference<>() {});
-        } catch (IOException ex) {
-            return Map.of();
-        }
-    }
-
     @Transactional
     public void deleteDocument(UUID documentId) {
         DocumentRecord record = documentRepository.findById(documentId)
@@ -147,17 +176,70 @@ public class DocumentService {
         documentRepository.delete(record);
     }
 
-    private List<Document> parseMarkdown(MultipartFile file, UUID documentId, String fileName, Role defaultRole) {
+    private String normalizeFileName(String originalFilename) {
+        if (originalFilename == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filename must not be empty");
+        }
+        int lastSlash = Math.max(originalFilename.lastIndexOf('/'), originalFilename.lastIndexOf('\\'));
+        String baseName = (lastSlash >= 0 ? originalFilename.substring(lastSlash + 1) : originalFilename).trim();
+        if (baseName.isEmpty() || ".".equals(baseName) || "..".equals(baseName)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid filename");
+        }
+        return baseName;
+    }
+
+    private byte[] readBytes(MultipartFile file) {
         try {
-            String content = new String(file.getBytes(), StandardCharsets.UTF_8);
-            return markdownRoleSplitter.split(content, documentId, fileName, defaultRole);
+            return file.getBytes();
         } catch (IOException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to read Markdown file", ex);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to read uploaded file", ex);
         }
     }
 
-    private List<Document> parsePdf(MultipartFile file, UUID documentId, String fileName, Role defaultRole) {
-        PagePdfDocumentReader reader = new PagePdfDocumentReader(file.getResource());
+    private String sha256Hex(byte[] bytes) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
+        }
+    }
+
+    private boolean isContentHashUniqueViolation(DataIntegrityViolationException ex) {
+        Throwable cause = ex;
+        while (cause != null) {
+            if (cause instanceof SQLException sqlEx && UNIQUE_VIOLATION_SQL_STATE.equals(sqlEx.getSQLState())) {
+                String msg = sqlEx.getMessage();
+                return msg == null || msg.contains("content_hash");
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
+    private Map<String, Object> parseMetadata(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (IOException ex) {
+            return Map.of();
+        }
+    }
+
+    private List<Document> parseMarkdown(byte[] bytes, UUID documentId, String fileName, Role defaultRole) {
+        String content = new String(bytes, StandardCharsets.UTF_8);
+        return markdownRoleSplitter.split(content, documentId, fileName, defaultRole);
+    }
+
+    private List<Document> parsePdf(byte[] bytes, UUID documentId, String fileName, Role defaultRole) {
+        PagePdfDocumentReader reader = new PagePdfDocumentReader(new ByteArrayResource(bytes) {
+            @Override
+            public String getFilename() {
+                return fileName;
+            }
+        });
         List<Document> pages = reader.read();
         List<Document> result = new ArrayList<>();
         int chunkIndex = 0;

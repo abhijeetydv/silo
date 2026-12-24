@@ -40,6 +40,9 @@ public class DocumentRecord {
     @Column(name = "file_name", nullable = false)
     private String fileName;
 
+    @Column(name = "content_hash", unique = true, length = 64)
+    private String contentHash;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "default_role", nullable = false)
     private Role defaultRole;
