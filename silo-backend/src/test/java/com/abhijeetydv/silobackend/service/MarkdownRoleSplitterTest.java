@@ -82,4 +82,85 @@ class MarkdownRoleSplitterTest {
         assertEquals("ADMIN", chunks.get(1).getMetadata().get("role"));
         assertEquals("Production Secrets", chunks.get(1).getMetadata().get("sectionTitle"));
     }
+
+    @Test
+    void ignoresRoleMarkersAndHeadingsInsideBacktickAndTildeCodeBlocks() {
+        String md = """
+                <!-- role: ADMIN -->
+                ## Ingestion Guide
+                Example with backticks:
+
+                   ```markdown
+                <!-- role: INTERN -->
+                # Fake Heading In Backticks
+                ~~~
+                ```
+
+                Example with tildes:
+
+                ~~~java
+                <!-- role: BACKEND -->
+                ## Fake Heading In Tildes
+                ```
+                ~~~
+
+                <!-- role: INTERN -->
+                ## Real Public Section
+                Anyone can read this.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "guide.md", Role.ADMIN);
+
+        assertEquals(2, chunks.size());
+        assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Ingestion Guide", chunks.get(0).getMetadata().get("sectionTitle"));
+
+        assertEquals("INTERN", chunks.get(1).getMetadata().get("role"));
+        assertEquals("Real Public Section", chunks.get(1).getMetadata().get("sectionTitle"));
+    }
+
+    @Test
+    void enforcesFenceLengthAndTrailingWhitespaceRulesWhenClosingCodeBlocks() {
+        String md = """
+                <!-- role: ADMIN -->
+                ## Fence Rules
+                ````markdown
+                <!-- role: INTERN -->
+                ```
+                ```` not-a-closing-fence
+                ## Still Inside Fence
+                `````
+
+                <!-- role: BACKEND -->
+                ## After Longer Closing Fence
+                Backend-only details.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "fences.md", Role.ADMIN);
+
+        assertEquals(2, chunks.size());
+        assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Fence Rules", chunks.get(0).getMetadata().get("sectionTitle"));
+
+        assertEquals("BACKEND", chunks.get(1).getMetadata().get("role"));
+        assertEquals("After Longer Closing Fence", chunks.get(1).getMetadata().get("sectionTitle"));
+    }
+
+    @Test
+    void unclosedCodeFenceKeepsSubsequentMarkersAndHeadingsInsideBlockUntilEof() {
+        String md = """
+                <!-- role: ADMIN -->
+                ## Unclosed Example
+                ```markdown
+                <!-- role: INTERN -->
+                ## Should Not Split Or Downgrade
+                Secret admin text remains admin.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "unclosed.md", Role.ADMIN);
+
+        assertEquals(1, chunks.size());
+        assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
+        assertEquals("Unclosed Example", chunks.get(0).getMetadata().get("sectionTitle"));
+    }
 }

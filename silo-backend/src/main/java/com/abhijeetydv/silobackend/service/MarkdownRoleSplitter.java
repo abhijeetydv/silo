@@ -25,6 +25,10 @@ public class MarkdownRoleSplitter {
             Pattern.compile("<!--\\s*role:\\s*(INTERN|BACKEND|ADMIN)\\s*-->", Pattern.CASE_INSENSITIVE);
     private static final Pattern HEADING =
             Pattern.compile("^#{1,6}\\s+(.+)$");
+    private static final Pattern OPENING_FENCE =
+            Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
+    private static final Pattern CLOSING_FENCE =
+            Pattern.compile("^ {0,3}(`{3,}|~{3,})[ \\t]*$");
 
     private final TokenTextSplitter tokenSplitter = TokenTextSplitter.builder()
             .withChunkSize(500)
@@ -65,8 +69,33 @@ public class MarkdownRoleSplitter {
         Role currentRole = fallbackRole;
         String currentTitle = defaultTitle;
         boolean pendingRoleForNextHeading = false;
+        char activeFenceChar = 0;
+        int activeFenceLength = 0;
 
         for (String line : markdown.split("\\R")) {
+            if (activeFenceChar != 0) {
+                if (isClosingFence(line, activeFenceChar, activeFenceLength)) {
+                    activeFenceChar = 0;
+                    activeFenceLength = 0;
+                }
+                buffer.append(line).append('\n');
+                continue;
+            }
+
+            Matcher openingFence = OPENING_FENCE.matcher(line);
+            if (openingFence.matches()) {
+                String fence = openingFence.group(1);
+                String info = openingFence.group(2);
+                char fenceChar = fence.charAt(0);
+                // CommonMark: backtick info strings cannot contain backticks.
+                if (fenceChar != '`' || info.indexOf('`') < 0) {
+                    activeFenceChar = fenceChar;
+                    activeFenceLength = fence.length();
+                    buffer.append(line).append('\n');
+                    continue;
+                }
+            }
+
             Matcher roleMatcher = ROLE_MARKER.matcher(line);
             if (roleMatcher.find()) {
                 Role markerRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
@@ -98,6 +127,15 @@ public class MarkdownRoleSplitter {
 
         flushBuffer(slices, buffer, currentTitle, currentRole);
         return slices;
+    }
+
+    private boolean isClosingFence(String line, char activeFenceChar, int activeFenceLength) {
+        Matcher closingFence = CLOSING_FENCE.matcher(line);
+        if (!closingFence.matches()) {
+            return false;
+        }
+        String fence = closingFence.group(1);
+        return fence.charAt(0) == activeFenceChar && fence.length() >= activeFenceLength;
     }
 
     private boolean hasBodyContent(StringBuilder buffer) {
