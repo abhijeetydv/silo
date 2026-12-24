@@ -100,9 +100,10 @@ public class MarkdownRoleSplitter {
     }
 
     private void flushBuffer(List<SectionSlice> slices, StringBuilder buffer, String title, Role role) {
+        boolean hasBody = hasBodyContent(buffer);
         String text = buffer.toString().trim();
         buffer.setLength(0);
-        if (!text.isEmpty()) {
+        if (!text.isEmpty() && hasBody) {
             slices.add(new SectionSlice(title, role, text));
         }
     }

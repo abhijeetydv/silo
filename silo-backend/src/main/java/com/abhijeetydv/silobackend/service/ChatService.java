@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ChatService {
 
-    private static final double SIMILARITY_THRESHOLD = 0.55;
+    private static final double SIMILARITY_THRESHOLD = 0.35;
     private static final int TOP_K = 5;
     private static final Pattern GREETING_PATTERN = Pattern.compile(
             "^(hi|hello|hey|yo|sup|good\\s+(morning|afternoon|evening)|thanks|thank\\s+you|help)[!?.\\s]*$",
