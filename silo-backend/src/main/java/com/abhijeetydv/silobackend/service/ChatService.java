@@ -15,10 +15,12 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Role-isolated RAG Q&A service. Enforces RBAC at vector retrieval time before any context reaches the LLM.
@@ -29,6 +31,7 @@ public class ChatService {
 
     private static final double SIMILARITY_THRESHOLD = 0.35;
     private static final int TOP_K = 5;
+    private static final int SNIPPET_MAX_CHARS = 200;
     private static final Pattern GREETING_PATTERN = Pattern.compile(
             "^(hi|hello|hey|yo|sup|good\\s+(morning|afternoon|evening)|thanks|thank\\s+you|help)[!?.\\s]*$",
             Pattern.CASE_INSENSITIVE);
@@ -93,17 +96,63 @@ public class ChatService {
             return new ChatResponse(INSUFFICIENT_CONTEXT_MSG, List.of(), true);
         }
 
-        Set<String> validChunkIds = retrieved.stream()
-                .map(Document::getId)
-                .collect(Collectors.toSet());
+        Map<String, Document> retrievedById = new LinkedHashMap<>();
+        for (Document doc : retrieved) {
+            if (doc.getId() != null) {
+                retrievedById.putIfAbsent(doc.getId(), doc);
+            }
+        }
 
-        List<Citation> verifiedCitations = raw.citations() == null
-                ? List.of()
-                : raw.citations().stream()
-                        .filter(c -> c.chunkId() != null && validChunkIds.contains(c.chunkId()))
-                        .toList();
-
+        List<Citation> verifiedCitations = buildAuthoritativeCitations(raw.citations(), retrievedById);
         return new ChatResponse(raw.answer(), verifiedCitations, raw.insufficientContext());
+    }
+
+    private List<Citation> buildAuthoritativeCitations(
+            List<Citation> llmCitations,
+            Map<String, Document> retrievedById) {
+        if (llmCitations == null || llmCitations.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seenChunkIds = new HashSet<>();
+        List<Citation> result = new java.util.ArrayList<>();
+        for (Citation candidate : llmCitations) {
+            if (candidate == null || candidate.chunkId() == null) {
+                continue;
+            }
+            Document source = retrievedById.get(candidate.chunkId());
+            if (source == null || !seenChunkIds.add(candidate.chunkId())) {
+                continue;
+            }
+            String fileName = metadataString(source, "fileName", "unknown");
+            String sectionTitle = metadataString(source, "sectionTitle", "");
+            String snippet = buildSnippet(source.getText());
+            result.add(new Citation(candidate.chunkId(), fileName, sectionTitle, snippet));
+        }
+        return List.copyOf(result);
+    }
+
+    private String metadataString(Document doc, String key, String fallback) {
+        Map<String, Object> metadata = doc.getMetadata();
+        if (metadata == null) {
+            return fallback;
+        }
+        Object value = metadata.get(key);
+        if (value == null) {
+            return fallback;
+        }
+        String str = String.valueOf(value);
+        return str.isBlank() ? fallback : str;
+    }
+
+    private String buildSnippet(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        String trimmed = text.trim();
+        if (trimmed.length() <= SNIPPET_MAX_CHARS) {
+            return trimmed;
+        }
+        return trimmed.substring(0, SNIPPET_MAX_CHARS) + "...";
     }
 
     Filter.Expression buildRoleFilter(Role callerRole) {

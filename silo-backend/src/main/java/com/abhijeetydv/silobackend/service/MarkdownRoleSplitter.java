@@ -51,16 +51,24 @@ public class MarkdownRoleSplitter {
                 if (text == null || text.isBlank()) {
                     continue;
                 }
+                String enrichedText = withSectionHeading(text, slice.headingLine());
                 Map<String, Object> metadata = new HashMap<>();
                 metadata.put("documentId", documentId.toString());
                 metadata.put("fileName", fileName);
                 metadata.put("sectionTitle", slice.sectionTitle());
                 metadata.put("role", slice.role().name());
                 metadata.put("chunkIndex", chunkIndex++);
-                result.add(new Document(text, metadata));
+                result.add(new Document(enrichedText, metadata));
             }
         }
         return result;
+    }
+
+    private String withSectionHeading(String text, String headingLine) {
+        if (headingLine == null || headingLine.isBlank() || text.startsWith(headingLine)) {
+            return text;
+        }
+        return headingLine + "\n" + text;
     }
 
     private List<SectionSlice> parseSlices(String markdown, String defaultTitle, Role fallbackRole) {
@@ -68,6 +76,7 @@ public class MarkdownRoleSplitter {
         StringBuilder buffer = new StringBuilder();
         Role currentRole = fallbackRole;
         String currentTitle = defaultTitle;
+        String currentHeadingLine = null;
         boolean pendingRoleForNextHeading = false;
         char activeFenceChar = 0;
         int activeFenceLength = 0;
@@ -100,7 +109,7 @@ public class MarkdownRoleSplitter {
             if (roleMatcher.find()) {
                 Role markerRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
                 if (hasBodyContent(buffer)) {
-                    flushBuffer(slices, buffer, currentTitle, currentRole);
+                    flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRole);
                     // After flushing the previous section, this marker applies to the upcoming heading/content.
                     pendingRoleForNextHeading = true;
                 } else {
@@ -113,8 +122,9 @@ public class MarkdownRoleSplitter {
 
             Matcher headingMatcher = HEADING.matcher(line.trim());
             if (headingMatcher.matches()) {
-                flushBuffer(slices, buffer, currentTitle, currentRole);
+                flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRole);
                 currentTitle = headingMatcher.group(1).trim();
+                currentHeadingLine = line.trim();
                 if (pendingRoleForNextHeading) {
                     pendingRoleForNextHeading = false;
                 } else {
@@ -125,7 +135,7 @@ public class MarkdownRoleSplitter {
             buffer.append(line).append('\n');
         }
 
-        flushBuffer(slices, buffer, currentTitle, currentRole);
+        flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRole);
         return slices;
     }
 
@@ -148,14 +158,15 @@ public class MarkdownRoleSplitter {
         return false;
     }
 
-    private void flushBuffer(List<SectionSlice> slices, StringBuilder buffer, String title, Role role) {
+    private void flushBuffer(
+            List<SectionSlice> slices, StringBuilder buffer, String title, String headingLine, Role role) {
         boolean hasBody = hasBodyContent(buffer);
         String text = buffer.toString().trim();
         buffer.setLength(0);
         if (!text.isEmpty() && hasBody) {
-            slices.add(new SectionSlice(title, role, text));
+            slices.add(new SectionSlice(title, headingLine, role, text));
         }
     }
 
-    private record SectionSlice(String sectionTitle, Role role, String content) {}
+    private record SectionSlice(String sectionTitle, String headingLine, Role role, String content) {}
 }

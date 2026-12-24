@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MarkdownRoleSplitterTest {
 
@@ -162,5 +163,43 @@ class MarkdownRoleSplitterTest {
         assertEquals(1, chunks.size());
         assertEquals("ADMIN", chunks.get(0).getMetadata().get("role"));
         assertEquals("Unclosed Example", chunks.get(0).getMetadata().get("sectionTitle"));
+    }
+
+    @Test
+    void preservesSectionHeadingAcrossMultipleContinuationChunks() {
+        String longBody = "Detailed deployment step verifying database migrations, health checks, and traffic shifting. "
+                .repeat(60);
+        String md = """
+                <!-- role: BACKEND -->
+                ## Long Deployment Guide
+                %s
+
+                <!-- role: ADMIN -->
+                ## Production Rollback
+                Short rollback note.
+                """.formatted(longBody);
+
+        UUID docId = UUID.randomUUID();
+        List<Document> chunks = splitter.split(md, docId, "deploy.md", Role.ADMIN);
+
+        List<Document> deployChunks = chunks.stream()
+                .filter(c -> "Long Deployment Guide".equals(c.getMetadata().get("sectionTitle")))
+                .toList();
+        assertTrue(deployChunks.size() > 1, "Long section should split into multiple chunks");
+
+        for (int i = 0; i < deployChunks.size(); i++) {
+            Document chunk = deployChunks.get(i);
+            assertTrue(chunk.getText().startsWith("## Long Deployment Guide"),
+                    "Chunk " + i + " must retain section heading");
+            assertEquals("BACKEND", chunk.getMetadata().get("role"));
+            assertEquals("deploy.md", chunk.getMetadata().get("fileName"));
+            assertEquals(docId.toString(), chunk.getMetadata().get("documentId"));
+            assertEquals(i, chunk.getMetadata().get("chunkIndex"));
+        }
+
+        Document rollbackChunk = chunks.get(chunks.size() - 1);
+        assertEquals("Production Rollback", rollbackChunk.getMetadata().get("sectionTitle"));
+        assertEquals("ADMIN", rollbackChunk.getMetadata().get("role"));
+        assertTrue(rollbackChunk.getText().startsWith("## Production Rollback"));
     }
 }

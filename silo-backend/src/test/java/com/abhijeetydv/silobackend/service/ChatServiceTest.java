@@ -1,20 +1,24 @@
 package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
+import com.abhijeetydv.silobackend.dto.Citation;
 import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +35,7 @@ class ChatServiceTest {
     @Mock
     private VectorStore vectorStore;
 
-    @Mock
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private ChatClient chatClient;
 
     @Mock
@@ -84,5 +88,78 @@ class ChatServiceTest {
                 "Hi Ada! I'm Silo, your engineering docs assistant. Ask me a question about the docs or runbooks.",
                 response.answer());
         verifyNoInteractions(vectorStore, chatClient);
+    }
+
+    @Test
+    void rehydratesAuthoritativeCitationMetadataAndDropsUnknownChunkIds() {
+        Document chunkA = new Document(
+                "chunk-1",
+                "Run docker compose up -d to start local Postgres.",
+                Map.of("fileName", "setup.md", "sectionTitle", "Local Setup", "role", "INTERN"));
+        Document chunkB = new Document(
+                "chunk-2",
+                "Use kubectl logs -n staging to inspect pods.",
+                Map.of("fileName", "staging.md", "sectionTitle", "Staging Logs", "role", "BACKEND"));
+
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(chunkA, chunkB));
+        when(chatClient.prompt().system(any(String.class)).user(any(String.class)).call().entity(ChatResponse.class))
+                .thenReturn(new ChatResponse(
+                        "Start Postgres with docker compose and check staging logs.",
+                        List.of(
+                                new Citation("chunk-1", "wrong-file.md", "Wrong Section", "Fabricated snippet!"),
+                                new Citation("unknown-id", "ghost.md", "Ghost", "Hallucinated text"),
+                                new Citation("chunk-2", "another-wrong.md", "Bad Title", "Not in source")
+                        ),
+                        false));
+
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository);
+        ChatResponse response = chatService.ask("How do I run locally and check staging?", "dev@silo.dev", Role.BACKEND);
+
+        assertFalse(response.insufficientContext());
+        assertEquals(2, response.citations().size());
+
+        Citation first = response.citations().get(0);
+        assertEquals("chunk-1", first.chunkId());
+        assertEquals("setup.md", first.fileName());
+        assertEquals("Local Setup", first.sectionTitle());
+        assertEquals("Run docker compose up -d to start local Postgres.", first.snippet());
+
+        Citation second = response.citations().get(1);
+        assertEquals("chunk-2", second.chunkId());
+        assertEquals("staging.md", second.fileName());
+        assertEquals("Staging Logs", second.sectionTitle());
+        assertEquals("Use kubectl logs -n staging to inspect pods.", second.snippet());
+    }
+
+    @Test
+    void handlesMissingMetadataBlankTextAndLongSnippetsDeterministically() {
+        String longText = "A".repeat(250);
+        Document missingMeta = new Document("chunk-blank", "   ", Map.of());
+        Document longDoc = new Document("chunk-long", longText, Map.of("fileName", "long.md"));
+
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(missingMeta, longDoc));
+        when(chatClient.prompt().system(any(String.class)).user(any(String.class)).call().entity(ChatResponse.class))
+                .thenReturn(new ChatResponse(
+                        "Answer",
+                        List.of(
+                                new Citation("chunk-blank", "ignored.md", "Ignored", "Ignored"),
+                                new Citation("chunk-long", "ignored.md", "Ignored", "Ignored")
+                        ),
+                        false));
+
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository);
+        ChatResponse response = chatService.ask("Check edge cases", "dev@silo.dev", Role.INTERN);
+
+        assertEquals(2, response.citations().size());
+
+        Citation blankCitation = response.citations().get(0);
+        assertEquals("unknown", blankCitation.fileName());
+        assertEquals("", blankCitation.sectionTitle());
+        assertEquals("", blankCitation.snippet());
+
+        Citation longCitation = response.citations().get(1);
+        assertEquals("long.md", longCitation.fileName());
+        assertEquals("", longCitation.sectionTitle());
+        assertEquals("A".repeat(200) + "...", longCitation.snippet());
     }
 }
