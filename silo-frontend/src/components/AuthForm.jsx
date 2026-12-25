@@ -8,23 +8,23 @@ const ROLE_SPECS = [
   { code: "03", role: "ADMIN", scope: "ALL + INGESTION", desc: "Prod runbooks & uploads" },
 ];
 
-export default function AuthForm({ onAuthSuccess }) {
+export default function AuthForm({ onAuthSuccess, initialMessage = "", onClearInitialMessage }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("INTERN");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
+    if (onClearInitialMessage) onClearInitialMessage();
     setLoading(true);
     try {
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
-        mode === "login" ? { email, password } : { name, email, password, role };
+        mode === "login" ? { email, password } : { name, email, password };
       const { data } = await api.post(endpoint, payload);
       onAuthSuccess(data);
     } catch (err) {
@@ -99,6 +99,7 @@ export default function AuthForm({ onAuthSuccess }) {
               onClick={() => {
                 setMode("login");
                 setError("");
+                if (onClearInitialMessage) onClearInitialMessage();
               }}
             >
               <span className="mono-meta">01</span> SIGN IN
@@ -109,6 +110,7 @@ export default function AuthForm({ onAuthSuccess }) {
               onClick={() => {
                 setMode("register");
                 setError("");
+                if (onClearInitialMessage) onClearInitialMessage();
               }}
             >
               <span className="mono-meta">02</span> REGISTER
@@ -154,25 +156,14 @@ export default function AuthForm({ onAuthSuccess }) {
             </label>
 
             {mode === "register" && (
-              <div className="swiss-field">
-                <span className="mono-meta">ACCESS_ROLE (DEMO)</span>
-                <div className="role-selector">
-                  {ROLE_SPECS.map((item) => (
-                    <button
-                      key={item.role}
-                      type="button"
-                      className={role === item.role ? "role-option active" : "role-option"}
-                      onClick={() => setRole(item.role)}
-                    >
-                      <span className="mono-meta">{item.code}</span>
-                      <strong>{item.role}</strong>
-                    </button>
-                  ))}
-                </div>
+              <div className="mono-meta muted">
+                DEFAULT ACCESS: NEW ACCOUNTS RECEIVE INTERN ACCESS BY DEFAULT.
               </div>
             )}
 
-            {error && <div className="swiss-error mono-meta">ERR // {error}</div>}
+            {(error || initialMessage) && (
+              <div className="swiss-error mono-meta">ERR // {error || initialMessage}</div>
+            )}
 
             <button type="submit" className="swiss-submit-btn" disabled={loading}>
               <span>

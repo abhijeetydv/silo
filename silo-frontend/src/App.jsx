@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { getStoredAuth, setStoredAuth } from "./api/client";
+import { useEffect, useState } from "react";
+import { getStoredAuth, setStoredAuth, setUnauthorizedHandler } from "./api/client";
 import AuthForm from "./components/AuthForm";
 import ChatPanel from "./components/ChatPanel";
 import CitationDrawer from "./components/CitationDrawer";
@@ -10,20 +10,39 @@ export default function App() {
   const [auth, setAuth] = useState(() => getStoredAuth());
   const [tab, setTab] = useState("chat");
   const [selectedCitation, setSelectedCitation] = useState(null);
+  const [sessionMessage, setSessionMessage] = useState("");
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuth(null);
+      setSelectedCitation(null);
+      setTab("chat");
+      setSessionMessage("Session expired. Please sign in again.");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   function handleAuthSuccess(data) {
+    setSessionMessage("");
     setStoredAuth(data);
     setAuth(data);
   }
 
   function handleLogout() {
+    setSessionMessage("");
     setStoredAuth(null);
     setAuth(null);
     setSelectedCitation(null);
   }
 
   if (!auth) {
-    return <AuthForm onAuthSuccess={handleAuthSuccess} />;
+    return (
+      <AuthForm
+        onAuthSuccess={handleAuthSuccess}
+        initialMessage={sessionMessage}
+        onClearInitialMessage={() => setSessionMessage("")}
+      />
+    );
   }
 
   return (
