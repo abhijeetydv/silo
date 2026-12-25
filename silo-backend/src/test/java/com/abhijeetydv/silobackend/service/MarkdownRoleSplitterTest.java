@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MarkdownRoleSplitterTest {
@@ -201,5 +202,125 @@ class MarkdownRoleSplitterTest {
         assertEquals("Production Rollback", rollbackChunk.getMetadata().get("sectionTitle"));
         assertEquals("ADMIN", rollbackChunk.getMetadata().get("role"));
         assertTrue(rollbackChunk.getText().startsWith("## Production Rollback"));
+    }
+
+    @Test
+    void preservesNestedH2H3ParentContextAndSameLevelTransitionsWithoutDuplicatingH1() {
+        String md = """
+                # Redis Errors — Troubleshooting Guide
+
+                ## Scenario 1: Redis Connection Timeout
+
+                ### Problem
+                Services cannot connect to Redis.
+
+                ### Step-by-Step Resolution
+                Confirm ElastiCache cluster state is available.
+
+                ## Scenario 2: Cache Miss Spike
+
+                ### Step-by-Step Resolution
+                Increase cache TTL.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "redis-errors.md", Role.BACKEND);
+
+        assertEquals(3, chunks.size());
+
+        assertEquals("Problem", chunks.get(0).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(0).getText().startsWith("### Scenario 1: Redis Connection Timeout > Problem"));
+        assertFalse(chunks.get(0).getText().contains("Redis Errors — Troubleshooting Guide"));
+
+        assertEquals("Step-by-Step Resolution", chunks.get(1).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(1).getText().startsWith("### Scenario 1: Redis Connection Timeout > Step-by-Step Resolution"));
+
+        assertEquals("Step-by-Step Resolution", chunks.get(2).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(2).getText().startsWith("### Scenario 2: Cache Miss Spike > Step-by-Step Resolution"));
+    }
+
+    @Test
+    void resetsParentHierarchyOnH1AndH2AndPreservesParentBodyContent() {
+        String md = """
+                # Top Section
+                ## Sub Section A
+                Parent body text that must be kept.
+
+                ### Child Detail
+                Child body text.
+
+                # New Top Section
+                ### Direct H3 Under New H1
+                Direct child text after H1 reset.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "hierarchy.md", Role.INTERN);
+
+        assertEquals(3, chunks.size());
+
+        assertEquals("Sub Section A", chunks.get(0).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(0).getText().contains("Parent body text that must be kept."));
+
+        assertEquals("Child Detail", chunks.get(1).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(1).getText().startsWith("### Sub Section A > Child Detail"));
+
+        assertEquals("Direct H3 Under New H1", chunks.get(2).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(2).getText().startsWith("### New Top Section > Direct H3 Under New H1"));
+        assertFalse(chunks.get(2).getText().contains("Sub Section A"));
+    }
+
+    @Test
+    void preservesNestedParentContextAcrossContinuationChunksAndRoleMarkers() {
+        String longStep = "Verify security group port 6379 and ElastiCache failover status carefully. ".repeat(55);
+        String md = """
+                ## Scenario 1: Redis Connection Timeout
+                <!-- role: BACKEND -->
+                ### Step-by-Step Resolution
+                %s
+
+                ### Escalation Conditions
+                Escalate to Platform Engineering.
+                """.formatted(longStep);
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "redis-errors.md", Role.ADMIN);
+
+        List<Document> resolutionChunks = chunks.stream()
+                .filter(c -> "Step-by-Step Resolution".equals(c.getMetadata().get("sectionTitle")))
+                .toList();
+        assertTrue(resolutionChunks.size() > 1, "Expected multiple continuation chunks");
+        for (Document c : resolutionChunks) {
+            assertTrue(c.getText().startsWith("### Scenario 1: Redis Connection Timeout > Step-by-Step Resolution"));
+            assertEquals("BACKEND", c.getMetadata().get("role"));
+        }
+
+        Document escalation = chunks.get(chunks.size() - 1);
+        assertEquals("Escalation Conditions", escalation.getMetadata().get("sectionTitle"));
+        assertEquals("ADMIN", escalation.getMetadata().get("role"));
+        assertTrue(escalation.getText().startsWith("### Scenario 1: Redis Connection Timeout > Escalation Conditions"));
+    }
+
+    @Test
+    void ignoresHeadingsInsideBacktickAndTildeFencesForHierarchyTracking() {
+        String md = """
+                ## Real Parent
+                ```markdown
+                ## Fake Parent Inside Backticks
+                ### Fake Child Inside Backticks
+                ```
+
+                ~~~markdown
+                # Fake H1 Inside Tildes
+                ~~~
+
+                ### Real Child
+                Real child content.
+                """;
+
+        List<Document> chunks = splitter.split(md, UUID.randomUUID(), "fences.md", Role.INTERN);
+
+        assertEquals(2, chunks.size());
+        assertEquals("Real Child", chunks.get(1).getMetadata().get("sectionTitle"));
+        assertTrue(chunks.get(1).getText().startsWith("### Real Parent > Real Child"));
+        assertFalse(chunks.get(1).getText().contains("Fake Parent"));
+        assertFalse(chunks.get(1).getText().contains("Fake H1"));
     }
 }
