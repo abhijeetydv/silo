@@ -9,12 +9,14 @@ import SiloLogo from "./components/SiloLogo";
 export default function App() {
   const [auth, setAuth] = useState(() => getStoredAuth());
   const [tab, setTab] = useState("chat");
+  const [messages, setMessages] = useState([]);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [sessionMessage, setSessionMessage] = useState("");
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setAuth(null);
+      setMessages([]);
       setSelectedCitation(null);
       setTab("chat");
       setSessionMessage("Session expired. Please sign in again.");
@@ -32,6 +34,7 @@ export default function App() {
     setSessionMessage("");
     setStoredAuth(null);
     setAuth(null);
+    setMessages([]);
     setSelectedCitation(null);
   }
 
@@ -83,7 +86,12 @@ export default function App() {
       <main className="workspace">
         {tab === "chat" ? (
           <>
-            <ChatPanel userRole={auth.role} onSelectCitation={setSelectedCitation} />
+            <ChatPanel
+              userRole={auth.role}
+              messages={messages}
+              setMessages={setMessages}
+              onSelectCitation={setSelectedCitation}
+            />
             <CitationDrawer
               citation={selectedCitation}
               onClose={() => setSelectedCitation(null)}

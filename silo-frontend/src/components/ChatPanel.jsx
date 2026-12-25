@@ -1,8 +1,8 @@
 import { useState } from "react";
+import Markdown from "react-markdown";
 import api from "../api/client";
 
-export default function ChatPanel({ userRole, onSelectCitation }) {
-  const [messages, setMessages] = useState([]);
+export default function ChatPanel({ userRole, messages, setMessages, onSelectCitation }) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -53,7 +53,23 @@ export default function ChatPanel({ userRole, onSelectCitation }) {
         {messages.map((msg, idx) => (
           <div key={idx} className={`message ${msg.sender}`}>
             <div className="message-bubble">
-              <p className="message-text">{msg.text}</p>
+              {msg.sender === "assistant" ? (
+                <div className="markdown-body">
+                  <Markdown
+                    components={{
+                      a: ({ href, children }) => (
+                        <a href={href} target="_blank" rel="noopener noreferrer">
+                          {children}
+                        </a>
+                      ),
+                    }}
+                  >
+                    {msg.text}
+                  </Markdown>
+                </div>
+              ) : (
+                <p className="message-text">{msg.text}</p>
+              )}
 
               {msg.citations?.length > 0 && (
                 <div className="citations-row">
