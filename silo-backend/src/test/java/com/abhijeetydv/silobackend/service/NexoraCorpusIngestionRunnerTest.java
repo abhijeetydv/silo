@@ -98,14 +98,15 @@ class NexoraCorpusIngestionRunnerTest {
                     .build());
         }
 
-        // 3. Discover all 45 Nexora Markdown files
+        // 3. Discover all 43 Nexora knowledge Markdown files (excluding evaluation/ assets DOC-043 and DOC-044)
         List<Path> files;
         try (Stream<Path> walk = Files.walk(CORPUS_ROOT)) {
             files = walk.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".md"))
+                    .filter(p -> !CORPUS_ROOT.relativize(p).toString().replace('\\', '/').startsWith("evaluation/"))
                     .sorted(Comparator.comparing(Path::toString))
                     .toList();
         }
-        assertEquals(45, files.size(), "Expected 45 Nexora Markdown documents");
+        assertEquals(43, files.size(), "Expected 43 Nexora knowledge Markdown documents (excluding evaluation/)");
 
         List<ManifestEntry> manifest = new ArrayList<>();
         for (Path file : files) {
@@ -157,7 +158,7 @@ class NexoraCorpusIngestionRunnerTest {
         pretty.writeValue(MANIFEST_PATH.toFile(), manifest);
 
         // 5. Verify ingestion integrity in PostgreSQL
-        assertEquals(45, manifest.size());
+        assertEquals(43, manifest.size());
         long zeroChunkDocs = manifest.stream().filter(m -> m.chunkCount() <= 0).count();
         assertEquals(0, zeroChunkDocs, "No document should produce zero chunks");
 
@@ -172,7 +173,7 @@ class NexoraCorpusIngestionRunnerTest {
         assertEquals(0, frontmatterLeaks, "YAML frontmatter must not be embedded in vector_store");
 
         Integer totalVectors = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM vector_store", Integer.class);
-        assertTrue(totalVectors != null && totalVectors > 45, "Expected > 45 vector chunks");
+        assertTrue(totalVectors != null && totalVectors > 43, "Expected > 43 vector chunks");
 
         // 6. Verify real pgvector role isolation including DOC-029 (secrets-management.md -> ADMIN)
         List<Document> internSecretSearch = chatService.retrieveAuthorizedChunks(

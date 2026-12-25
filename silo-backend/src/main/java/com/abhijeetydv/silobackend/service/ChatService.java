@@ -29,7 +29,6 @@ import java.util.regex.Pattern;
 @Service
 public class ChatService {
 
-    private static final int TOP_K = 5;
     private static final int SNIPPET_MAX_CHARS = 200;
     private static final Pattern GREETING_PATTERN = Pattern.compile(
             "^(hi|hello|hey|yo|sup|good\\s+(morning|afternoon|evening)|thanks|thank\\s+you|help)[!?.\\s]*$",
@@ -49,16 +48,27 @@ public class ChatService {
     private final ChatClient chatClient;
     private final UserRepository userRepository;
     private final double similarityThreshold;
+    private final int topK;
 
     public ChatService(
             VectorStore vectorStore,
             ChatClient chatClient,
             UserRepository userRepository,
-            @Value("${silo.rag.similarity-threshold}") double similarityThreshold) {
+            @Value("${silo.rag.similarity-threshold:0.50}") double similarityThreshold,
+            @Value("${silo.rag.top-k:8}") int topK) {
         this.vectorStore = vectorStore;
         this.chatClient = chatClient;
         this.userRepository = userRepository;
         this.similarityThreshold = validateSimilarityThreshold(similarityThreshold);
+        this.topK = validateTopK(topK);
+    }
+
+    private static int validateTopK(int topK) {
+        if (topK <= 0) {
+            throw new IllegalArgumentException(
+                    "silo.rag.top-k must be a positive integer, got: " + topK);
+        }
+        return topK;
     }
 
     private static double validateSimilarityThreshold(double threshold) {
@@ -170,7 +180,7 @@ public class ChatService {
         VectorStoreDocumentRetriever retriever = VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
                 .similarityThreshold(similarityThreshold)
-                .topK(TOP_K)
+                .topK(topK)
                 .filterExpression(roleFilter)
                 .build();
         return retriever.retrieve(new Query(question));

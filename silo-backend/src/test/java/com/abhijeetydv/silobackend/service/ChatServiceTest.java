@@ -48,7 +48,7 @@ class ChatServiceTest {
     void shortCircuitsWithoutCallingLlmWhenNoPermittedChunksMatch() {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 
-        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50, 8);
         ChatResponse response = chatService.ask("How do I reset the prod DB?", "intern@silo.dev", Role.INTERN);
 
         assertTrue(response.insufficientContext());
@@ -57,6 +57,7 @@ class ChatServiceTest {
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(captor.capture());
+        assertEquals(8, captor.getValue().getTopK());
         assertEquals(
                 new FilterExpressionBuilder().in("role", "INTERN").build(),
                 captor.getValue().getFilterExpression());
@@ -64,7 +65,7 @@ class ChatServiceTest {
 
     @Test
     void buildsDeterministicRoleFilterExpressions() {
-        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50, 8);
 
         assertEquals(
                 new FilterExpressionBuilder().in("role", "INTERN").build(),
@@ -81,7 +82,7 @@ class ChatServiceTest {
     void respondsNaturallyToSimpleGreetingsWithoutVectorSearch() {
         when(userRepository.findByEmail("ada@silo.dev"))
                 .thenReturn(Optional.of(User.builder().name("Ada").email("ada@silo.dev").role(Role.INTERN).build()));
-        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50, 8);
 
         ChatResponse response = chatService.ask("hi", "ada@silo.dev", Role.INTERN);
 
@@ -115,7 +116,7 @@ class ChatServiceTest {
                         ),
                         false));
 
-        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50, 8);
         ChatResponse response = chatService.ask("How do I run locally and check staging?", "dev@silo.dev", Role.BACKEND);
 
         assertFalse(response.insufficientContext());
@@ -150,7 +151,7 @@ class ChatServiceTest {
                         ),
                         false));
 
-        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50);
+        ChatService chatService = new ChatService(vectorStore, chatClient, userRepository, 0.50, 8);
         ChatResponse response = chatService.ask("Check edge cases", "dev@silo.dev", Role.INTERN);
 
         assertEquals(2, response.citations().size());
@@ -168,34 +169,68 @@ class ChatServiceTest {
 
     @Test
     void validatesSimilarityThresholdBoundsAndRejectsNonFiniteValues() {
-        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 0.0));
-        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 1.0));
+        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 0.0, 8));
+        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 1.0, 8));
 
         assertThrows(IllegalArgumentException.class,
-                () -> new ChatService(vectorStore, chatClient, userRepository, -0.01));
+                () -> new ChatService(vectorStore, chatClient, userRepository, -0.01, 8));
         assertThrows(IllegalArgumentException.class,
-                () -> new ChatService(vectorStore, chatClient, userRepository, 1.01));
+                () -> new ChatService(vectorStore, chatClient, userRepository, 1.01, 8));
         assertThrows(IllegalArgumentException.class,
-                () -> new ChatService(vectorStore, chatClient, userRepository, Double.NaN));
+                () -> new ChatService(vectorStore, chatClient, userRepository, Double.NaN, 8));
         assertThrows(IllegalArgumentException.class,
-                () -> new ChatService(vectorStore, chatClient, userRepository, Double.POSITIVE_INFINITY));
+                () -> new ChatService(vectorStore, chatClient, userRepository, Double.POSITIVE_INFINITY, 8));
     }
 
     @Test
-    void springContextUsesConfiguredThresholdAndFailsStartupOnInvalidProperty() {
+    void validatesTopKMustBePositiveInteger() {
+        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 0.50, 1));
+        assertNotNull(new ChatService(vectorStore, chatClient, userRepository, 0.50, 8));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatService(vectorStore, chatClient, userRepository, 0.50, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatService(vectorStore, chatClient, userRepository, 0.50, -3));
+    }
+
+    @Test
+    void springContextUsesConfiguredThresholdAndTopKAndFailsStartupOnInvalidProperties() {
         ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withBean(VectorStore.class, () -> vectorStore)
                 .withBean(ChatClient.class, () -> chatClient)
                 .withBean(UserRepository.class, () -> userRepository)
                 .withBean(ChatService.class);
 
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+
         runner.withPropertyValues("silo.rag.similarity-threshold=0.50")
                 .run(ctx -> {
-                    assertNotNull(ctx.getBean(ChatService.class));
+                    ChatService service = ctx.getBean(ChatService.class);
+                    assertNotNull(service);
                     assertEquals("0.50", ctx.getEnvironment().getProperty("silo.rag.similarity-threshold"));
+                    service.retrieveAuthorizedChunks("default topK check", Role.INTERN);
+                    ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+                    verify(vectorStore).similaritySearch(captor.capture());
+                    assertEquals(8, captor.getValue().getTopK());
+                });
+
+        runner.withPropertyValues("silo.rag.similarity-threshold=0.50", "silo.rag.top-k=12")
+                .run(ctx -> {
+                    ChatService service = ctx.getBean(ChatService.class);
+                    assertNotNull(service);
+                    service.retrieveAuthorizedChunks("custom topK check", Role.INTERN);
+                    ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+                    verify(vectorStore, org.mockito.Mockito.atLeastOnce()).similaritySearch(captor.capture());
+                    assertEquals(12, captor.getValue().getTopK());
                 });
 
         runner.withPropertyValues("silo.rag.similarity-threshold=1.5")
+                .run(ctx -> assertNotNull(ctx.getStartupFailure()));
+
+        runner.withPropertyValues("silo.rag.similarity-threshold=0.50", "silo.rag.top-k=0")
+                .run(ctx -> assertNotNull(ctx.getStartupFailure()));
+
+        runner.withPropertyValues("silo.rag.similarity-threshold=0.50", "silo.rag.top-k=-1")
                 .run(ctx -> assertNotNull(ctx.getStartupFailure()));
     }
 }
