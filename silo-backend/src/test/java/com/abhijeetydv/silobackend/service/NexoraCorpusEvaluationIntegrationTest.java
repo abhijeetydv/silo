@@ -11,12 +11,16 @@ import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -35,9 +39,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Run with: ./mvnw test -Dtest=NexoraCorpusEvaluationIntegrationTest -Dsilo.nexora.eval=true
  */
 @SpringBootTest(properties = {
-        "spring.jpa.hibernate.ddl-auto=update",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.ai.vectorstore.pgvector.initialize-schema=false",
         "spring.datasource.url=${SPRING_TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/silo_test_db}"
 })
+@ContextConfiguration(initializers = NexoraCorpusEvaluationIntegrationTest.TargetDatabaseGuardInitializer.class)
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "silo.nexora.eval", matches = "true")
 class NexoraCorpusEvaluationIntegrationTest {
@@ -404,4 +410,50 @@ class NexoraCorpusEvaluationIntegrationTest {
     ) {}
 
     record RetryResult<T>(T value, int retries, String error) {}
+
+    /**
+     * Fails fast before ApplicationContext refresh if spring.datasource.url targets anything other than silo_test_db.
+     */
+    static class TargetDatabaseGuardInitializer
+            implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+
+        @Override
+        public void initialize(ConfigurableApplicationContext applicationContext) {
+            String resolvedUrl = applicationContext.getEnvironment().getProperty("spring.datasource.url");
+            validateDatasourceUrl(resolvedUrl);
+        }
+
+        static void validateDatasourceUrl(String url) {
+            if (url == null || url.isBlank()) {
+                throw new IllegalStateException(
+                        "ABORTING: spring.datasource.url is missing; Nexora evaluation requires silo_test_db.");
+            }
+            if (!url.startsWith("jdbc:postgresql://")) {
+                throw new IllegalStateException(
+                        "ABORTING: Unsupported or malformed datasource URL; expected jdbc:postgresql://.../silo_test_db.");
+            }
+            URI uri;
+            try {
+                uri = URI.create(url.substring("jdbc:".length()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalStateException(
+                        "ABORTING: Malformed PostgreSQL JDBC URL; expected silo_test_db.", ex);
+            }
+            if (uri.getHost() == null || uri.getHost().isBlank()) {
+                throw new IllegalStateException(
+                        "ABORTING: Malformed PostgreSQL JDBC URL (missing host); expected silo_test_db.");
+            }
+            String rawPath = uri.getPath();
+            String dbName = (rawPath != null && rawPath.startsWith("/")) ? rawPath.substring(1) : rawPath;
+            if (dbName == null || dbName.isBlank()) {
+                throw new IllegalStateException(
+                        "ABORTING: Missing database name in PostgreSQL JDBC URL; expected silo_test_db.");
+            }
+            if (!"silo_test_db".equals(dbName)) {
+                throw new IllegalStateException(
+                        "ABORTING: Refusing to run Nexora evaluation against database '" + dbName
+                                + "'; only 'silo_test_db' is permitted.");
+            }
+        }
+    }
 }
