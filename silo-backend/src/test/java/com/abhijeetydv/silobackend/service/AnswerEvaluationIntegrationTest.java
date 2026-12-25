@@ -9,6 +9,7 @@ import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.security.JwtService;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CaseResult;
+import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CitationPolicy;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.EvaluationSummary;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.FailureType;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.SourceRef;
@@ -190,7 +191,9 @@ class AnswerEvaluationIntegrationTest {
                     evalCase.category(),
                     evalCase.role(),
                     evalCase.expectAbstention(),
+                    evalCase.citationPolicy(),
                     evalCase.requiredFacts(),
+                    evalCase.requiredFactGroups(),
                     evalCase.expectedSources(),
                     evalCase.forbiddenTerms(),
                     evalCase.requiresContradictionAck(),
@@ -502,8 +505,10 @@ class AnswerEvaluationIntegrationTest {
             String id,
             String category,
             Role role,
+            CitationPolicy citationPolicy,
             String question,
             List<String> requiredFacts,
+            List<List<String>> requiredFactGroups,
             boolean expectAbstention,
             List<SourceRef> expectedSources,
             List<String> forbiddenTerms,

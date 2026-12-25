@@ -7,6 +7,7 @@ import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CaseResult;
+import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CitationPolicy;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.EvaluationSummary;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.SourceRef;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -151,7 +152,9 @@ class LiveAnswerEvaluationIntegrationTest {
                     evalCase.category(),
                     evalCase.role(),
                     evalCase.expectAbstention(),
+                    evalCase.citationPolicy(),
                     evalCase.requiredFacts(),
+                    evalCase.requiredFactGroups(),
                     evalCase.expectedSources(),
                     evalCase.forbiddenTerms(),
                     evalCase.requiresContradictionAck(),
@@ -214,8 +217,10 @@ class LiveAnswerEvaluationIntegrationTest {
             String id,
             String category,
             Role role,
+            CitationPolicy citationPolicy,
             String question,
             List<String> requiredFacts,
+            List<List<String>> requiredFactGroups,
             boolean expectAbstention,
             List<SourceRef> expectedSources,
             List<String> forbiddenTerms,

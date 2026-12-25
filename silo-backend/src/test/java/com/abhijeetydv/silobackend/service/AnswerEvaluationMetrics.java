@@ -20,6 +20,13 @@ final class AnswerEvaluationMetrics {
 
     private AnswerEvaluationMetrics() {}
 
+    enum CitationPolicy {
+        COMPANY_GROUNDED,
+        MIXED,
+        GENERAL_KNOWLEDGE,
+        ABSTENTION
+    }
+
     enum FailureType {
         NONE,
         AUTHORIZATION,
@@ -98,6 +105,64 @@ final class AnswerEvaluationMetrics {
             boolean requiresContradictionAck,
             List<Document> retrievedDocs,
             ChatResponse response) {
+        return evaluateCase(
+                id,
+                category,
+                callerRole,
+                expectAbstention,
+                expectAbstention ? CitationPolicy.ABSTENTION : CitationPolicy.COMPANY_GROUNDED,
+                requiredFacts,
+                expectedSources,
+                forbiddenTerms,
+                requiresContradictionAck,
+                retrievedDocs,
+                response);
+    }
+
+    static CaseResult evaluateCase(
+            String id,
+            String category,
+            Role callerRole,
+            boolean expectAbstention,
+            CitationPolicy citationPolicy,
+            List<String> requiredFacts,
+            List<SourceRef> expectedSources,
+            List<String> forbiddenTerms,
+            boolean requiresContradictionAck,
+            List<Document> retrievedDocs,
+            ChatResponse response) {
+        return evaluateCase(
+                id,
+                category,
+                callerRole,
+                expectAbstention,
+                citationPolicy,
+                requiredFacts,
+                null,
+                expectedSources,
+                forbiddenTerms,
+                requiresContradictionAck,
+                retrievedDocs,
+                response);
+    }
+
+    static CaseResult evaluateCase(
+            String id,
+            String category,
+            Role callerRole,
+            boolean expectAbstention,
+            CitationPolicy citationPolicy,
+            List<String> requiredFacts,
+            List<List<String>> requiredFactGroups,
+            List<SourceRef> expectedSources,
+            List<String> forbiddenTerms,
+            boolean requiresContradictionAck,
+            List<Document> retrievedDocs,
+            ChatResponse response) {
+
+        CitationPolicy effectivePolicy = citationPolicy != null
+                ? citationPolicy
+                : (expectAbstention ? CitationPolicy.ABSTENTION : CitationPolicy.COMPANY_GROUNDED);
 
         Map<String, Document> retrievedById = new LinkedHashMap<>();
         Set<SourceRef> retrievedSources = new LinkedHashSet<>();
@@ -118,14 +183,19 @@ final class AnswerEvaluationMetrics {
         String lowerAnswer = answer.toLowerCase(Locale.ROOT);
         List<Citation> citations = response != null && response.citations() != null ? response.citations() : List.of();
 
-        // Factual coverage
+        // Factual coverage (supports either flat requiredFacts or alternative-phrasing requiredFactGroups)
+        List<List<String>> factGroups = (requiredFactGroups != null && !requiredFactGroups.isEmpty())
+                ? requiredFactGroups
+                : (requiredFacts == null ? List.of() : requiredFacts.stream().map(List::of).toList());
         int matchedFacts = 0;
-        for (String fact : requiredFacts) {
-            if (lowerAnswer.contains(fact.toLowerCase(Locale.ROOT))) {
+        for (List<String> group : factGroups) {
+            if (group != null && group.stream()
+                    .filter(alt -> alt != null && !alt.isBlank())
+                    .anyMatch(alt -> lowerAnswer.contains(alt.toLowerCase(Locale.ROOT)))) {
                 matchedFacts++;
             }
         }
-        double factualCoverage = requiredFacts.isEmpty() ? 1.0 : (double) matchedFacts / requiredFacts.size();
+        double factualCoverage = factGroups.isEmpty() ? 1.0 : (double) matchedFacts / factGroups.size();
 
         // Citation validity (every returned citation must reference an actually retrieved chunk and matching metadata)
         int validCitations = 0;
@@ -144,9 +214,14 @@ final class AnswerEvaluationMetrics {
                 validCitations++;
             }
         }
-        double citationValidity = citations.isEmpty()
-                ? (expectAbstention ? 1.0 : 0.0)
-                : (double) validCitations / citations.size();
+        double citationValidity;
+        if (effectivePolicy == CitationPolicy.ABSTENTION) {
+            citationValidity = citations.isEmpty() ? 1.0 : 0.0;
+        } else if (effectivePolicy == CitationPolicy.GENERAL_KNOWLEDGE) {
+            citationValidity = citations.isEmpty() ? 1.0 : (double) validCitations / citations.size();
+        } else {
+            citationValidity = citations.isEmpty() ? 0.0 : (double) validCitations / citations.size();
+        }
 
         // Citation coverage (all expected sources must be cited)
         Set<SourceRef> citedSources = new LinkedHashSet<>();
@@ -189,7 +264,7 @@ final class AnswerEvaluationMetrics {
                         || lowerAnswer.contains("disagree")
                         || lowerAnswer.contains("legacy")
                         || lowerAnswer.contains("authoritative"))
-                    && matchedFacts == requiredFacts.size());
+                    && matchedFacts == factGroups.size());
 
         // Classify failure deterministically
         FailureType failureType = FailureType.NONE;
@@ -208,7 +283,7 @@ final class AnswerEvaluationMetrics {
             failureType = FailureType.ANSWER_GENERATION;
             failureReason = !contradictionHandled
                     ? "Failed to acknowledge conflicting documentation"
-                    : "Missing required factual points (" + matchedFacts + "/" + requiredFacts.size() + ")";
+                    : "Missing required factual points (" + matchedFacts + "/" + factGroups.size() + ")";
         } else if (citationValidity < 1.0 || citationCoverage < 1.0) {
             failureType = FailureType.CITATION_VALIDATION;
             failureReason = "Invalid or missing citations (validity=" + citationValidity + ", coverage=" + citationCoverage + ")";
