@@ -5,20 +5,33 @@ const ROLES = ["INTERN", "BACKEND", "ADMIN"];
 
 export default function DocsPanel({ userRole }) {
   const [docs, setDocs] = useState([]);
+  const [loadingDocs, setLoadingDocs] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [file, setFile] = useState(null);
   const [defaultRole, setDefaultRole] = useState("ADMIN");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
 
+  const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
   const isAdmin = userRole === "ADMIN";
 
   async function loadDocs() {
+    setLoadingDocs(true);
+    setLoadError("");
     try {
       const { data } = await api.get("/api/docs");
       setDocs(data);
-    } catch {
-      setError("Failed to load documents.");
+    } catch (err) {
+      setLoadError(
+        err.response?.data?.message || err.response?.data?.error || "Failed to load documents."
+      );
+    } finally {
+      setLoadingDocs(false);
     }
   }
 
@@ -28,7 +41,7 @@ export default function DocsPanel({ userRole }) {
 
   async function handleUpload(e) {
     e.preventDefault();
-    if (!file) return;
+    if (!file || uploading) return;
     setError("");
     setStatus("");
     setUploading(true);
@@ -41,26 +54,41 @@ export default function DocsPanel({ userRole }) {
       const { data } = await api.post("/api/docs/upload", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      setStatus(`Uploaded ${data.fileName} (${data.chunkCount} chunks indexed)`);
+      setStatus(`Uploaded ${data.fileName} (${data.chunkCount} chunks indexed).`);
       setFile(null);
       e.target.reset();
       await loadDocs();
     } catch (err) {
-      setError(err.response?.data?.message || "Upload failed.");
+      setError(err.response?.data?.message || err.response?.data?.error || "Upload failed.");
     } finally {
       setUploading(false);
     }
   }
 
-  async function handleDelete(id) {
+  async function handleConfirmDelete() {
+    if (!confirmDeleteDoc || deletingId) return;
+    const target = confirmDeleteDoc;
     setError("");
+    setStatus("");
+    setDeletingId(target.id);
     try {
-      await api.delete(`/api/docs/${id}`);
+      await api.delete(`/api/docs/${target.id}`);
+      setConfirmDeleteDoc(null);
+      setStatus(`Deleted ${target.fileName}.`);
       await loadDocs();
-    } catch {
-      setError("Failed to delete document.");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || err.response?.data?.error || `Failed to delete ${target.fileName}.`
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredDocs = normalizedQuery
+    ? docs.filter((d) => d.fileName.toLowerCase().includes(normalizedQuery))
+    : docs;
 
   return (
     <div className="docs-panel">
@@ -75,28 +103,105 @@ export default function DocsPanel({ userRole }) {
             <input
               type="file"
               accept=".md,.pdf"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              disabled={uploading}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] || null);
+                setError("");
+                setStatus("");
+              }}
               required
             />
-            <select value={defaultRole} onChange={(e) => setDefaultRole(e.target.value)}>
+            <select
+              value={defaultRole}
+              disabled={uploading}
+              onChange={(e) => setDefaultRole(e.target.value)}
+            >
               {ROLES.map((r) => (
                 <option key={r} value={r}>Default: {r}</option>
               ))}
             </select>
             <button type="submit" className="primary-btn" disabled={uploading || !file}>
-              {uploading ? "Indexing..." : "Upload & Index"}
+              {uploading ? "Uploading & Indexing..." : "Upload & Index"}
             </button>
           </div>
           {status && <div className="success-banner">{status}</div>}
+          {error && <div className="error-banner">{error}</div>}
         </form>
       )}
 
-      {error && <div className="error-banner">{error}</div>}
+      {!isAdmin && error && <div className="error-banner">{error}</div>}
+      {!isAdmin && status && <div className="success-banner">{status}</div>}
 
       <div className="docs-list-card">
-        <h3>Accessible Documents ({docs.length})</h3>
-        {docs.length === 0 ? (
-          <p className="muted">No documents accessible to {userRole} yet.</p>
+        <div className="docs-list-header">
+          <h3>
+            Accessible Documents ({normalizedQuery ? `${filteredDocs.length} of ${docs.length}` : docs.length})
+          </h3>
+          <div className="docs-search-bar">
+            <input
+              type="search"
+              className="docs-search-input"
+              placeholder="Search by filename..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search documents by filename"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isAdmin && confirmDeleteDoc && (
+          <div className="confirm-delete-banner" role="alert">
+            <span>
+              Delete <strong>{confirmDeleteDoc.fileName}</strong> and all of its indexed chunks?
+            </span>
+            <div className="confirm-delete-actions">
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={deletingId === confirmDeleteDoc.id}
+                onClick={() => setConfirmDeleteDoc(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger-btn"
+                disabled={deletingId === confirmDeleteDoc.id}
+                onClick={handleConfirmDelete}
+              >
+                {deletingId === confirmDeleteDoc.id ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {loadingDocs ? (
+          <p className="muted docs-state-msg">Loading accessible documents...</p>
+        ) : loadError ? (
+          <div className="error-banner docs-load-error">
+            <span>{loadError}</span>
+            <button type="button" className="ghost-btn" onClick={loadDocs}>
+              Retry
+            </button>
+          </div>
+        ) : docs.length === 0 ? (
+          <p className="muted docs-state-msg">No documents accessible to {userRole} yet.</p>
+        ) : filteredDocs.length === 0 ? (
+          <div className="docs-empty-filter">
+            <p className="muted">No documents match &ldquo;{searchQuery.trim()}&rdquo;.</p>
+            <button type="button" className="ghost-btn" onClick={() => setSearchQuery("")}>
+              Clear search
+            </button>
+          </div>
         ) : (
           <table className="docs-table">
             <thead>
@@ -105,11 +210,11 @@ export default function DocsPanel({ userRole }) {
                 <th>Default Role</th>
                 <th>Chunks</th>
                 <th>Uploaded</th>
-                {isAdmin && <th />}
+                {isAdmin && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {docs.map((d) => (
+              {filteredDocs.map((d) => (
                 <tr key={d.id}>
                   <td>{d.fileName}</td>
                   <td>
@@ -124,9 +229,14 @@ export default function DocsPanel({ userRole }) {
                       <button
                         type="button"
                         className="danger-btn"
-                        onClick={() => handleDelete(d.id)}
+                        disabled={deletingId === d.id}
+                        onClick={() => {
+                          setError("");
+                          setStatus("");
+                          setConfirmDeleteDoc(d);
+                        }}
                       >
-                        Delete
+                        {deletingId === d.id ? "Deleting..." : "Delete"}
                       </button>
                     </td>
                   )}

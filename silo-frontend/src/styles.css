@@ -738,6 +738,81 @@ select:focus {
   margin-top: 0;
 }
 
+.docs-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.docs-list-header h3 {
+  margin: 0;
+}
+
+.docs-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docs-search-input {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 7px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  min-width: 220px;
+}
+
+.docs-search-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.confirm-delete-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--danger);
+  background: rgba(217, 45, 32, 0.08);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+}
+
+.confirm-delete-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.docs-load-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.docs-state-msg {
+  margin: 12px 0 4px;
+}
+
+.docs-empty-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0 4px;
+}
+
+.docs-empty-filter p {
+  margin: 0;
+}
+
 .upload-controls {
   display: flex;
   flex-wrap: wrap;
