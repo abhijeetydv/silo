@@ -2,7 +2,13 @@ import { useState } from "react";
 import Markdown from "react-markdown";
 import api from "../api/client";
 
-export default function ChatPanel({ userRole, messages, setMessages, onSelectCitation }) {
+export default function ChatPanel({
+  userRole,
+  messages,
+  setMessages,
+  selectedChunkId,
+  onSelectCitation,
+}) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -73,18 +79,25 @@ export default function ChatPanel({ userRole, messages, setMessages, onSelectCit
 
               {msg.citations?.length > 0 && (
                 <div className="citations-row">
-                  {msg.citations.map((c) => (
-                    <button
-                      key={c.chunkId}
-                      type="button"
-                      className="citation-chip"
-                      onClick={() => onSelectCitation(c)}
-                      title={c.snippet}
-                    >
-                      <span className="chip-file">{c.fileName}</span>
-                      {c.sectionTitle && <span className="chip-sep">· {c.sectionTitle}</span>}
-                    </button>
-                  ))}
+                  {msg.citations.map((c) => {
+                    const isSelected = c.chunkId === selectedChunkId;
+                    return (
+                      <button
+                        key={c.chunkId}
+                        type="button"
+                        className={isSelected ? "citation-chip active" : "citation-chip"}
+                        aria-pressed={isSelected}
+                        aria-label={`Inspect citation from ${c.fileName}${
+                          c.sectionTitle ? `, section ${c.sectionTitle}` : ""
+                        }`}
+                        onClick={() => onSelectCitation(c)}
+                        title={c.snippet}
+                      >
+                        <span className="chip-file">{c.fileName}</span>
+                        {c.sectionTitle && <span className="chip-sep">· {c.sectionTitle}</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

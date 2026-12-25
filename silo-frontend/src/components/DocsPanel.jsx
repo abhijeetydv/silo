@@ -203,47 +203,49 @@ export default function DocsPanel({ userRole }) {
             </button>
           </div>
         ) : (
-          <table className="docs-table">
-            <thead>
-              <tr>
-                <th>File Name</th>
-                <th>Default Role</th>
-                <th>Chunks</th>
-                <th>Uploaded</th>
-                {isAdmin && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredDocs.map((d) => (
-                <tr key={d.id}>
-                  <td>{d.fileName}</td>
-                  <td>
-                    <span className={`role-badge role-${d.defaultRole.toLowerCase()}`}>
-                      {d.defaultRole}
-                    </span>
-                  </td>
-                  <td>{d.chunkCount}</td>
-                  <td>{new Date(d.createdAt).toLocaleString()}</td>
-                  {isAdmin && (
-                    <td>
-                      <button
-                        type="button"
-                        className="danger-btn"
-                        disabled={deletingId === d.id}
-                        onClick={() => {
-                          setError("");
-                          setStatus("");
-                          setConfirmDeleteDoc(d);
-                        }}
-                      >
-                        {deletingId === d.id ? "Deleting..." : "Delete"}
-                      </button>
-                    </td>
-                  )}
+          <div className="docs-table-wrap">
+            <table className="docs-table">
+              <thead>
+                <tr>
+                  <th>File Name</th>
+                  <th>Default Role</th>
+                  <th>Chunks</th>
+                  <th>Uploaded</th>
+                  {isAdmin && <th>Actions</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredDocs.map((d) => (
+                  <tr key={d.id}>
+                    <td>{d.fileName}</td>
+                    <td>
+                      <span className={`role-badge role-${d.defaultRole.toLowerCase()}`}>
+                        {d.defaultRole}
+                      </span>
+                    </td>
+                    <td>{d.chunkCount}</td>
+                    <td>{new Date(d.createdAt).toLocaleString()}</td>
+                    {isAdmin && (
+                      <td>
+                        <button
+                          type="button"
+                          className="danger-btn"
+                          disabled={deletingId === d.id}
+                          onClick={() => {
+                            setError("");
+                            setStatus("");
+                            setConfirmDeleteDoc(d);
+                          }}
+                        >
+                          {deletingId === d.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

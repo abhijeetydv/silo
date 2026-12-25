@@ -384,6 +384,10 @@ select:focus {
   font-family: var(--font-mono);
   color: var(--muted);
   font-size: 0.8rem;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .role-badge {
@@ -507,6 +511,8 @@ select:focus {
 
 .message-bubble {
   max-width: 720px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 14px 18px;
@@ -585,6 +591,7 @@ select:focus {
   border: 1px solid var(--border);
   padding: 12px 14px;
   margin: 10px 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -629,6 +636,22 @@ select:focus {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--surface);
+}
+
+.citation-chip.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.citation-chip:focus-visible,
+.ghost-btn:focus-visible,
+.primary-btn:focus-visible,
+.danger-btn:focus-visible,
+.nav-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .chip-sep {
@@ -821,6 +844,11 @@ select:focus {
   margin-top: 12px;
 }
 
+.docs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .docs-table {
   width: 100%;
   border-collapse: collapse;
@@ -876,5 +904,64 @@ select:focus {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+  }
+  .topbar {
+    height: auto;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .topbar-left,
+  .topbar-right {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chat-messages {
+    padding: 16px;
+  }
+  .chat-input-bar {
+    padding: 12px 16px;
+  }
+  .chat-input-bar input {
+    min-width: 0;
+  }
+  .citation-drawer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 78vh;
+    z-index: 40;
+    border-left: none;
+    border-top: 2px solid var(--border);
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.14);
+  }
+  .docs-panel {
+    padding: 16px;
+  }
+  .docs-search-bar {
+    width: 100%;
+  }
+  .docs-search-input {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .user-email {
+    max-width: 130px;
+  }
+  .upload-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .docs-table {
+    min-width: 520px;
   }
 }

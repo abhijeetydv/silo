@@ -90,6 +90,7 @@ export default function App() {
               userRole={auth.role}
               messages={messages}
               setMessages={setMessages}
+              selectedChunkId={selectedCitation?.chunkId || null}
               onSelectCitation={setSelectedCitation}
             />
             <CitationDrawer

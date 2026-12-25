@@ -32,16 +32,36 @@ export default function CitationDrawer({ citation, onClose }) {
     };
   }, [citation?.chunkId]);
 
+  useEffect(() => {
+    if (!citation) return;
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [citation, onClose]);
+
   if (!citation) return null;
 
   return (
-    <aside className="citation-drawer">
+    <aside
+      className="citation-drawer"
+      role="dialog"
+      aria-label={`Source verification for ${citation.fileName}`}
+    >
       <div className="drawer-header">
         <div>
           <h3>Source Verification</h3>
           <span className="drawer-sub">{citation.fileName}</span>
         </div>
-        <button type="button" className="ghost-btn" onClick={onClose}>
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={onClose}
+          aria-label="Close source verification drawer"
+        >
           Close
         </button>
       </div>
