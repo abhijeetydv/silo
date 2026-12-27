@@ -67,6 +67,9 @@ class NexoraCorpusIngestionRunnerTest {
     private DocumentService documentService;
 
     @Autowired
+    private MarkdownFrontmatterParser markdownFrontmatterParser;
+
+    @Autowired
     private DocumentRepository documentRepository;
 
     @Autowired
@@ -114,9 +117,13 @@ class NexoraCorpusIngestionRunnerTest {
             String baseName = file.getFileName().toString();
             String rawMarkdown = Files.readString(file, StandardCharsets.UTF_8);
 
-            ParsedDoc parsed = parseAndStripFrontmatter(rawMarkdown, relativePath);
-            Role mappedRole = mapClassificationToRole(parsed.classification(), parsed.docId());
-            byte[] strippedBytes = parsed.bodyMarkdown().getBytes(StandardCharsets.UTF_8);
+            MarkdownFrontmatterParser.ParsedFrontmatter parsed = markdownFrontmatterParser.parse(rawMarkdown)
+                    .orElseThrow(() -> new IllegalArgumentException("Missing YAML frontmatter in " + relativePath));
+            if (parsed.externalDocumentId() == null || parsed.allowedRoles().isEmpty()) {
+                throw new IllegalArgumentException("Incomplete YAML frontmatter in " + relativePath);
+            }
+            Role mappedRole = parsed.effectiveRole();
+            byte[] strippedBytes = (parsed.bodyMarkdown().trim() + "\n").getBytes(StandardCharsets.UTF_8);
             String contentHash = sha256Hex(strippedBytes);
 
             Optional<DocumentRecord> existingByHash = documentRepository.findByContentHash(contentHash);
@@ -141,7 +148,7 @@ class NexoraCorpusIngestionRunnerTest {
             }
 
             manifest.add(new ManifestEntry(
-                    parsed.docId(),
+                    parsed.externalDocumentId(),
                     relativePath,
                     parsed.classification(),
                     parsed.allowedRoles(),
@@ -209,50 +216,6 @@ class NexoraCorpusIngestionRunnerTest {
         return chunkRole.canAccess(minRole);
     }
 
-    private ParsedDoc parseAndStripFrontmatter(String raw, String relativePath) {
-        String[] lines = raw.split("\\R", -1);
-        if (lines.length < 3 || !"---".equals(lines[0].trim())) {
-            throw new IllegalArgumentException("Missing YAML frontmatter in " + relativePath);
-        }
-
-        int endIdx = -1;
-        String docId = null;
-        String classification = null;
-        List<String> allowedRoles = new ArrayList<>();
-        boolean inAllowedRoles = false;
-
-        for (int i = 1; i < lines.length; i++) {
-            String line = lines[i];
-            if ("---".equals(line.trim())) {
-                endIdx = i;
-                break;
-            }
-            if (line.startsWith("document_id:")) {
-                inAllowedRoles = false;
-                docId = line.substring("document_id:".length()).trim();
-            } else if (line.startsWith("classification:")) {
-                inAllowedRoles = false;
-                classification = line.substring("classification:".length()).trim().toUpperCase(Locale.ROOT);
-            } else if (line.startsWith("allowed_roles:")) {
-                inAllowedRoles = true;
-            } else if (inAllowedRoles && line.trim().startsWith("- ")) {
-                allowedRoles.add(line.trim().substring(2).trim().toUpperCase(Locale.ROOT));
-            } else if (!line.isBlank() && !line.startsWith(" ")) {
-                inAllowedRoles = false;
-            }
-        }
-
-        if (endIdx < 0 || docId == null || docId.isBlank() || classification == null || allowedRoles.isEmpty()) {
-            throw new IllegalArgumentException("Incomplete YAML frontmatter in " + relativePath);
-        }
-
-        StringBuilder body = new StringBuilder();
-        for (int i = endIdx + 1; i < lines.length; i++) {
-            body.append(lines[i]).append('\n');
-        }
-        return new ParsedDoc(docId, classification, List.copyOf(allowedRoles), body.toString().trim() + "\n");
-    }
-
     private DocumentSummaryResponse uploadWithRateLimitRetry(MockMultipartFile mf, Role mappedRole)
             throws InterruptedException {
         int maxAttempts = 4;
@@ -273,16 +236,6 @@ class NexoraCorpusIngestionRunnerTest {
         throw new IllegalStateException("Unreachable");
     }
 
-    private Role mapClassificationToRole(String classification, String docId) {
-        return switch (classification) {
-            case "INTERNAL" -> Role.INTERN;
-            case "CONFIDENTIAL" -> Role.BACKEND;
-            case "RESTRICTED" -> Role.ADMIN; // Includes DOC-029 by least privilege
-            default -> throw new IllegalArgumentException(
-                    "Unsupported classification '" + classification + "' for " + docId);
-        };
-    }
-
     private String sha256Hex(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
@@ -290,8 +243,6 @@ class NexoraCorpusIngestionRunnerTest {
             throw new IllegalStateException(ex);
         }
     }
-
-    record ParsedDoc(String docId, String classification, List<String> allowedRoles, String bodyMarkdown) {}
 
     record ManifestEntry(
             String docId,

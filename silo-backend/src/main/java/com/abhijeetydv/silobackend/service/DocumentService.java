@@ -49,6 +49,7 @@ public class DocumentService {
     private final DocumentRepository documentRepository;
     private final UserRepository userRepository;
     private final MarkdownRoleSplitter markdownRoleSplitter;
+    private final MarkdownFrontmatterParser markdownFrontmatterParser;
     private final VectorStore vectorStore;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
@@ -83,11 +84,22 @@ public class DocumentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Document with identical content already exists");
         }
 
-        // Parse and validate non-empty chunks before mutating any existing document or vector rows.
         UUID placeholderId = UUID.randomUUID();
-        List<Document> chunks = lowerName.endsWith(".md")
-                ? parseMarkdown(bytes, placeholderId, fileName, effectiveRole)
-                : parsePdf(bytes, placeholderId, fileName, effectiveRole);
+        List<Document> chunks;
+        if (lowerName.endsWith(".md")) {
+            String rawMarkdown = new String(bytes, StandardCharsets.UTF_8);
+            MarkdownFrontmatterParser.ParsedFrontmatter frontmatter = markdownFrontmatterParser.parse(rawMarkdown)
+                    .orElse(null);
+            if (frontmatter != null) {
+                effectiveRole = frontmatter.effectiveRole();
+                chunks = markdownRoleSplitter.split(frontmatter.bodyMarkdown(), placeholderId, fileName, effectiveRole);
+                attachFrontmatterMetadata(chunks, frontmatter);
+            } else {
+                chunks = markdownRoleSplitter.split(rawMarkdown, placeholderId, fileName, effectiveRole);
+            }
+        } else {
+            chunks = parsePdf(bytes, placeholderId, fileName, effectiveRole);
+        }
 
         if (chunks.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Document produced zero indexable chunks");
@@ -228,9 +240,24 @@ public class DocumentService {
         }
     }
 
-    private List<Document> parseMarkdown(byte[] bytes, UUID documentId, String fileName, Role defaultRole) {
-        String content = new String(bytes, StandardCharsets.UTF_8);
-        return markdownRoleSplitter.split(content, documentId, fileName, defaultRole);
+    private void attachFrontmatterMetadata(
+            List<Document> chunks,
+            MarkdownFrontmatterParser.ParsedFrontmatter frontmatter
+    ) {
+        for (Document chunk : chunks) {
+            if (frontmatter.externalDocumentId() != null) {
+                chunk.getMetadata().put("externalDocumentId", frontmatter.externalDocumentId());
+            }
+            if (frontmatter.title() != null) {
+                chunk.getMetadata().put("title", frontmatter.title());
+            }
+            if (frontmatter.classification() != null) {
+                chunk.getMetadata().put("classification", frontmatter.classification());
+            }
+            if (frontmatter.tenantId() != null) {
+                chunk.getMetadata().put("tenantId", frontmatter.tenantId());
+            }
+        }
     }
 
     private List<Document> parsePdf(byte[] bytes, UUID documentId, String fileName, Role defaultRole) {
