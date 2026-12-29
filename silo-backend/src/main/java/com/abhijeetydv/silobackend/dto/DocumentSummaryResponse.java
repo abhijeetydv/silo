@@ -1,7 +1,6 @@
 package com.abhijeetydv.silobackend.dto;
 
 import com.abhijeetydv.silobackend.model.DocumentRecord;
-import com.abhijeetydv.silobackend.model.Role;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -9,7 +8,7 @@ import java.util.UUID;
 public record DocumentSummaryResponse(
         UUID id,
         String fileName,
-        Role defaultRole,
+        String defaultRole,
         int chunkCount,
         Instant createdAt
 ) {
@@ -17,7 +16,7 @@ public record DocumentSummaryResponse(
         return new DocumentSummaryResponse(
                 record.getId(),
                 record.getFileName(),
-                record.getDefaultRole(),
+                record.getDefaultRole().getName(),
                 record.getChunkCount(),
                 record.getCreatedAt()
         );

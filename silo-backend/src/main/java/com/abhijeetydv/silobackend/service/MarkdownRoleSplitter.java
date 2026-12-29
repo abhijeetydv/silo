@@ -1,6 +1,5 @@
 package com.abhijeetydv.silobackend.service;
 
-import com.abhijeetydv.silobackend.model.Role;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.stereotype.Component;
@@ -15,20 +14,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Splits Markdown documents by section headers and inline {@code <!-- role: X -->} markers,
- * then token-chunks each section while preserving RBAC metadata.
+ * Splits Markdown documents by section headers, then token-chunks each section
+ * while preserving RBAC metadata using the document's effective role.
  */
 @Component
 public class MarkdownRoleSplitter {
 
-    private static final Pattern ROLE_MARKER =
-            Pattern.compile("<!--\\s*role:\\s*(INTERN|BACKEND|ADMIN)\\s*-->", Pattern.CASE_INSENSITIVE);
     private static final Pattern HEADING =
             Pattern.compile("^(#{1,6})\\s+(.+)$");
     private static final Pattern OPENING_FENCE =
             Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
     private static final Pattern CLOSING_FENCE =
             Pattern.compile("^ {0,3}(`{3,}|~{3,})[ \\t]*$");
+    private static final java.util.Set<String> EXCLUDED_SECTION_HEADINGS = java.util.Set.of(
+            "revision history",
+            "related documents"
+    );
 
     private final TokenTextSplitter tokenSplitter = TokenTextSplitter.builder()
             .withChunkSize(500)
@@ -37,9 +38,12 @@ public class MarkdownRoleSplitter {
             .withKeepSeparator(true)
             .build();
 
-    public List<Document> split(String markdown, UUID documentId, String fileName, Role defaultRole) {
-        Role fallbackRole = defaultRole != null ? defaultRole : Role.ADMIN;
-        List<SectionSlice> slices = parseSlices(markdown, fileName, fallbackRole);
+    public List<Document> split(String markdown, UUID documentId, String fileName, String effectiveRole) {
+        if (effectiveRole == null || effectiveRole.isBlank()) {
+            throw new IllegalArgumentException("Effective role must not be blank");
+        }
+        String normalizedEffectiveRole = effectiveRole.trim().toUpperCase(Locale.ROOT);
+        List<SectionSlice> slices = parseSlices(markdown, fileName);
 
         List<Document> result = new ArrayList<>();
         int chunkIndex = 0;
@@ -56,7 +60,7 @@ public class MarkdownRoleSplitter {
                 metadata.put("documentId", documentId.toString());
                 metadata.put("fileName", fileName);
                 metadata.put("sectionTitle", slice.sectionTitle());
-                metadata.put("role", slice.role().name());
+                metadata.put("role", normalizedEffectiveRole);
                 metadata.put("chunkIndex", chunkIndex++);
                 result.add(new Document(enrichedText, metadata));
             }
@@ -77,17 +81,16 @@ public class MarkdownRoleSplitter {
         return headingLine + "\n" + text;
     }
 
-    private List<SectionSlice> parseSlices(String markdown, String defaultTitle, Role fallbackRole) {
+    private List<SectionSlice> parseSlices(String markdown, String defaultTitle) {
         List<SectionSlice> slices = new ArrayList<>();
         StringBuilder buffer = new StringBuilder();
-        Role currentRole = fallbackRole;
         String currentTitle = defaultTitle;
         String currentHeadingLine = null;
         String currentRawHeadingLine = null;
         String[] activeHeadings = new String[6];
-        boolean pendingRoleForNextHeading = false;
         char activeFenceChar = 0;
         int activeFenceLength = 0;
+        int excludedSectionLevel = 0;
 
         for (String line : markdown.split("\\R")) {
             if (activeFenceChar != 0) {
@@ -95,8 +98,9 @@ public class MarkdownRoleSplitter {
                     activeFenceChar = 0;
                     activeFenceLength = 0;
                 }
-                pendingRoleForNextHeading = false;
-                buffer.append(line).append('\n');
+                if (excludedSectionLevel == 0) {
+                    buffer.append(line).append('\n');
+                }
                 continue;
             }
 
@@ -109,54 +113,55 @@ public class MarkdownRoleSplitter {
                 if (fenceChar != '`' || info.indexOf('`') < 0) {
                     activeFenceChar = fenceChar;
                     activeFenceLength = fence.length();
-                    pendingRoleForNextHeading = false;
-                    buffer.append(line).append('\n');
+                    if (excludedSectionLevel == 0) {
+                        buffer.append(line).append('\n');
+                    }
                     continue;
                 }
             }
 
-            Matcher roleMatcher = ROLE_MARKER.matcher(line);
-            if (roleMatcher.find()) {
-                Role markerRole = Role.valueOf(roleMatcher.group(1).toUpperCase(Locale.ROOT));
-                if (hasBodyContent(buffer)) {
-                    flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine, currentRole);
-                    // After flushing the previous section, this marker applies to the upcoming heading/content.
-                    pendingRoleForNextHeading = true;
-                } else {
-                    // Marker precedes either body text for the current heading or an immediately following child heading.
-                    pendingRoleForNextHeading = true;
-                }
-                currentRole = markerRole;
-                continue;
-            }
-
             Matcher headingMatcher = HEADING.matcher(line.trim());
             if (headingMatcher.matches()) {
-                flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine, currentRole);
                 int level = headingMatcher.group(1).length();
-                currentTitle = headingMatcher.group(2).trim();
+                String headingTitle = headingMatcher.group(2).trim();
+
+                if (excludedSectionLevel != 0) {
+                    if (level > excludedSectionLevel) {
+                        continue;
+                    }
+                    excludedSectionLevel = 0;
+                }
+
+                if (isExcludedSectionHeading(headingTitle)) {
+                    flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine);
+                    excludedSectionLevel = level;
+                    continue;
+                }
+
+                flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine);
+                currentTitle = headingTitle;
                 currentRawHeadingLine = line.trim();
                 activeHeadings[level - 1] = currentTitle;
                 for (int i = level; i < activeHeadings.length; i++) {
                     activeHeadings[i] = null;
                 }
                 currentHeadingLine = buildContextHeadingLine(activeHeadings, level, currentRawHeadingLine);
-                if (pendingRoleForNextHeading) {
-                    pendingRoleForNextHeading = false;
-                } else {
-                    currentRole = fallbackRole;
-                }
-            }
-
-            if (!headingMatcher.matches() && !line.trim().isEmpty()) {
-                pendingRoleForNextHeading = false;
+            } else if (excludedSectionLevel != 0) {
+                continue;
             }
 
             buffer.append(line).append('\n');
         }
 
-        flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine, currentRole);
+        flushBuffer(slices, buffer, currentTitle, currentHeadingLine, currentRawHeadingLine);
         return slices;
+    }
+
+    private boolean isExcludedSectionHeading(String headingTitle) {
+        if (headingTitle == null) {
+            return false;
+        }
+        return EXCLUDED_SECTION_HEADINGS.contains(headingTitle.trim().toLowerCase(Locale.ROOT));
     }
 
     private String buildContextHeadingLine(String[] activeHeadings, int level, String rawHeadingLine) {
@@ -203,16 +208,15 @@ public class MarkdownRoleSplitter {
             StringBuilder buffer,
             String title,
             String headingLine,
-            String rawHeadingLine,
-            Role role) {
+            String rawHeadingLine) {
         boolean hasBody = hasBodyContent(buffer);
         String text = buffer.toString().trim();
         buffer.setLength(0);
         if (!text.isEmpty() && hasBody) {
-            slices.add(new SectionSlice(title, headingLine, rawHeadingLine, role, text));
+            slices.add(new SectionSlice(title, headingLine, rawHeadingLine, text));
         }
     }
 
     private record SectionSlice(
-            String sectionTitle, String headingLine, String rawHeadingLine, Role role, String content) {}
+            String sectionTitle, String headingLine, String rawHeadingLine, String content) {}
 }

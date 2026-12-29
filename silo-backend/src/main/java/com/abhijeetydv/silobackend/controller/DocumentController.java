@@ -2,7 +2,6 @@ package com.abhijeetydv.silobackend.controller;
 
 import com.abhijeetydv.silobackend.dto.ChunkDetailResponse;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.security.JwtService.JwtPrincipal;
 import com.abhijeetydv.silobackend.service.DocumentService;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +33,7 @@ public class DocumentController {
     @PostMapping("/upload")
     public ResponseEntity<DocumentSummaryResponse> upload(
             @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "defaultRole", required = false) Role defaultRole,
+            @RequestParam(value = "defaultRole", required = false) String defaultRole,
             @AuthenticationPrincipal JwtPrincipal principal) {
         DocumentSummaryResponse response = documentService.upload(file, defaultRole, principal.email());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

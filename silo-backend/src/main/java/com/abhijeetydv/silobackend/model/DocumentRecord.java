@@ -2,8 +2,6 @@ package com.abhijeetydv.silobackend.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -43,12 +41,12 @@ public class DocumentRecord {
     @Column(name = "content_hash", unique = true, length = 64)
     private String contentHash;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "default_role", nullable = false)
-    private Role defaultRole;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "default_role_id", nullable = false)
+    private RoleEntity defaultRole;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "uploaded_by", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "uploaded_by", nullable = true)
     private User uploadedBy;
 
     @Column(name = "chunk_count", nullable = false)

@@ -1,13 +1,15 @@
 package com.abhijeetydv.silobackend.dto;
 
-import com.abhijeetydv.silobackend.model.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-public record RegisterRequest(
+/**
+ * Admin request payload for creating a new user account.
+ */
+public record CreateUserRequest(
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Email String email,
-        @NotBlank @Size(min = 6, max = 100) String password,
-        Role role
-) {}
+        @NotBlank String role
+) {
+}
