@@ -1,4 +1,4 @@
-export default function SiloLogo({ size = 28 }) {
+export default function SiloLogo({ size = 24, compact = false }) {
   return (
     <div className="silo-brand">
       <svg
@@ -9,12 +9,21 @@ export default function SiloLogo({ size = 28 }) {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <rect x="1" y="1" width="30" height="30" stroke="currentColor" strokeWidth="2" />
-        <rect x="6" y="7" width="20" height="4" fill="currentColor" />
-        <rect x="6" y="14" width="14" height="4" fill="currentColor" />
-        <rect x="6" y="21" width="20" height="4" fill="#FF3B00" />
+        <rect
+          x="1.5"
+          y="1.5"
+          width="29"
+          height="29"
+          rx="6"
+          stroke="currentColor"
+          strokeOpacity="0.28"
+          strokeWidth="1.5"
+        />
+        <rect x="7" y="8" width="18" height="3.5" rx="1.2" fill="currentColor" />
+        <rect x="7" y="14.25" width="12" height="3.5" rx="1.2" fill="currentColor" fillOpacity="0.72" />
+        <rect x="7" y="20.5" width="18" height="3.5" rx="1.2" fill="#34D399" />
       </svg>
-      <span className="silo-wordmark">SILO</span>
+      {!compact && <span className="silo-wordmark">Silo</span>}
     </div>
   );
 }

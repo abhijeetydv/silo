@@ -2,17 +2,10 @@ import { useState } from "react";
 import api from "../api/client";
 import SiloLogo from "./SiloLogo";
 
-const ROLE_SPECS = [
-  { code: "01", role: "INTERN", scope: "INTERN CHUNKS ONLY", desc: "Local setup & onboarding" },
-  { code: "02", role: "BACKEND", scope: "INTERN + BACKEND", desc: "Internal APIs & staging" },
-  { code: "03", role: "ADMIN", scope: "ALL + INGESTION", desc: "Prod runbooks & uploads" },
-];
-
 export default function AuthForm({ onAuthSuccess, initialMessage = "", onClearInitialMessage }) {
-  const [mode, setMode] = useState("login");
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -22,167 +15,85 @@ export default function AuthForm({ onAuthSuccess, initialMessage = "", onClearIn
     if (onClearInitialMessage) onClearInitialMessage();
     setLoading(true);
     try {
-      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload =
-        mode === "login" ? { email, password } : { name, email, password };
-      const { data } = await api.post(endpoint, payload);
+      const { data } = await api.post("/api/auth/login", { email, password });
       onAuthSuccess(data);
     } catch (err) {
-      const msg = err.response?.data?.message || err.response?.data?.error || "Authentication failed";
-      setError(msg);
+      const serverMsg = err.response?.data?.message || err.response?.data?.error;
+      if (serverMsg) {
+        setError(serverMsg);
+      } else if (err.response?.status === 403) {
+        setError("Access denied. Your account may be deactivated or credentials expired.");
+      } else {
+        setError("Authentication failed");
+      }
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="swiss-auth-shell">
-      <header className="swiss-auth-topbar">
-        <SiloLogo size={26} />
-        <div className="mono-meta">
-          <span>SYS // RBAC-RAG</span>
-          <span className="meta-divider">/</span>
-          <span>PGVECTOR ISOLATION</span>
+    <div className="auth-shell">
+      <main className="auth-center">
+        <div className="auth-brand-header">
+          <SiloLogo size={28} />
+          <p className="auth-tagline">Your team&apos;s engineering knowledge, in one place.</p>
         </div>
-      </header>
 
-      <div className="swiss-auth-grid">
-        <section className="swiss-hero-pane">
-          <div className="hero-kicker mono-meta">
-            <span className="accent-square" />
-            <span>00 — ZERO CROSS-ROLE LEAKAGE</span>
-          </div>
-
-          <h1 className="swiss-display">
-            ROLE-ISOLATED
-            <br />
-            ENGINEERING
-            <br />
-            DOCS<span className="accent-dot">.</span>
-          </h1>
-
-          <p className="swiss-lead">
-            Query internal runbooks with verifiable PostgreSQL citations. Permissions are enforced
-            at vector retrieval before any context reaches the model.
-          </p>
-
-          <div className="role-matrix">
-            <div className="matrix-header mono-meta">
-              <span>ACCESS HIERARCHY</span>
-              <span>RETRIEVAL SCOPE</span>
-            </div>
-            {ROLE_SPECS.map((item) => (
-              <div key={item.role} className="matrix-row">
-                <div className="matrix-role">
-                  <span className="mono-meta muted">{item.code}</span>
-                  <strong>{item.role}</strong>
-                </div>
-                <div className="matrix-scope">
-                  <span className="mono-meta">{item.scope}</span>
-                  <span className="matrix-desc">{item.desc}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="swiss-form-pane">
-          <div className="form-pane-header mono-meta">
-            <span>01 — CREDENTIAL GATE</span>
-            <span>STATELESS JWT</span>
-          </div>
-
-          <div className="swiss-tabs">
-            <button
-              type="button"
-              className={mode === "login" ? "active" : ""}
-              onClick={() => {
-                setMode("login");
-                setError("");
-                if (onClearInitialMessage) onClearInitialMessage();
-              }}
-            >
-              <span className="mono-meta">01</span> SIGN IN
-            </button>
-            <button
-              type="button"
-              className={mode === "register" ? "active" : ""}
-              onClick={() => {
-                setMode("register");
-                setError("");
-                if (onClearInitialMessage) onClearInitialMessage();
-              }}
-            >
-              <span className="mono-meta">02</span> REGISTER
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="swiss-form">
-            {mode === "register" && (
-              <label className="swiss-field">
-                <span className="mono-meta">FULL_NAME</span>
-                <input
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ada Lovelace"
-                />
-              </label>
-            )}
-
-            <label className="swiss-field">
-              <span className="mono-meta">EMAIL_ADDRESS</span>
+        <section className="auth-form-pane" aria-label="Sign in">
+          <form onSubmit={handleSubmit} className="auth-form">
+            <label className="field-group">
+              <span className="field-label">Email Address</span>
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="engineer@company.com"
               />
             </label>
 
-            <label className="swiss-field">
-              <span className="mono-meta">PASSWORD</span>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
+            <label className="field-group">
+              <span className="field-label">Password</span>
+              <div className="password-input-wrap">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </label>
 
-            {mode === "register" && (
-              <div className="mono-meta muted">
-                DEFAULT ACCESS: NEW ACCOUNTS RECEIVE INTERN ACCESS BY DEFAULT.
+            {initialMessage && !error && (
+              <div className="error-banner" role="alert">
+                {initialMessage}
               </div>
             )}
 
-            {(error || initialMessage) && (
-              <div className="swiss-error mono-meta">ERR // {error || initialMessage}</div>
+            {error && (
+              <div className="error-banner" role="alert">
+                {error}
+              </div>
             )}
 
-            <button type="submit" className="swiss-submit-btn" disabled={loading}>
-              <span>
-                {loading
-                  ? "VERIFYING..."
-                  : mode === "login"
-                  ? "AUTHENTICATE"
-                  : "PROVISION ACCOUNT"}
-              </span>
-              <span aria-hidden="true">→</span>
+            <button type="submit" className="primary-btn auth-submit" disabled={loading}>
+              {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
-
-          <div className="form-pane-footer mono-meta muted">
-            <span>CHUNK-LEVEL RBAC</span>
-            <span>X:01 Y:02</span>
-          </div>
         </section>
-      </div>
+      </main>
     </div>
   );
 }

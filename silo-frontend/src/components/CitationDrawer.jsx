@@ -52,9 +52,9 @@ export default function CitationDrawer({ citation, onClose }) {
       aria-label={`Source verification for ${citation.fileName}`}
     >
       <div className="drawer-header">
-        <div>
-          <h3>Source Verification</h3>
-          <span className="drawer-sub">{citation.fileName}</span>
+        <div className="drawer-title-group">
+          <h2>Source Chunk</h2>
+          <span className="drawer-sub mono-meta">{citation.fileName}</span>
         </div>
         <button
           type="button"
@@ -66,22 +66,28 @@ export default function CitationDrawer({ citation, onClose }) {
         </button>
       </div>
 
-      {loading && <p className="muted">Loading chunk from PostgreSQL...</p>}
-      {error && <div className="error-banner">{error}</div>}
+      {loading && <p className="muted drawer-state">Loading chunk from PostgreSQL...</p>}
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
 
       {chunk && (
         <div className="drawer-body">
           <div className="drawer-meta">
-            <span className={`role-badge role-${chunk.role.toLowerCase()}`}>{chunk.role}</span>
+            <span className={`role-badge role-${chunk.role.toLowerCase()}`}>
+              Role: {chunk.role}
+            </span>
             {chunk.sectionTitle && <span className="meta-tag">{chunk.sectionTitle}</span>}
             {chunk.chunkIndex !== null && (
-              <span className="meta-tag">Chunk #{chunk.chunkIndex}</span>
+              <span className="meta-tag mono-meta">Chunk #{chunk.chunkIndex}</span>
             )}
           </div>
 
           <pre className="chunk-content">{chunk.content}</pre>
 
-          <div className="chunk-id-footer">chunkId: {chunk.chunkId}</div>
+          <div className="chunk-id-footer mono-meta">chunkId: {chunk.chunkId}</div>
         </div>
       )}
     </aside>

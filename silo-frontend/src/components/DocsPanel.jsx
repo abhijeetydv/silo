@@ -10,7 +10,7 @@ export default function DocsPanel({ userRole }) {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [file, setFile] = useState(null);
-  const [defaultRole, setDefaultRole] = useState("ADMIN");
+  const [defaultRole, setDefaultRole] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -49,7 +49,9 @@ export default function DocsPanel({ userRole }) {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("defaultRole", defaultRole);
+      if (defaultRole) {
+        formData.append("defaultRole", defaultRole);
+      }
 
       const { data } = await api.post("/api/docs/upload", formData, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -93,16 +95,25 @@ export default function DocsPanel({ userRole }) {
   return (
     <div className="docs-panel">
       {isAdmin && (
-        <form onSubmit={handleUpload} className="upload-card">
-          <h3>Upload Runbook (.md or .pdf)</h3>
-          <p className="muted">
-            Use <code>&lt;!-- role: INTERN|BACKEND|ADMIN --&gt;</code> inside Markdown for
-            mixed-permission sections. Untagged sections fall back to the default role.
-          </p>
+        <form onSubmit={handleUpload} className="panel-card upload-card">
+          <div className="panel-header">
+            <div>
+              <h2>Ingest Document</h2>
+              <p className="muted">
+                Upload <code>.md</code> files. YAML frontmatter <code>access_role</code> overrides
+                the fallback role when present.
+              </p>
+            </div>
+          </div>
+
           <div className="upload-controls">
+            <label className="sr-only" htmlFor="doc-upload-input">
+              Select Markdown file
+            </label>
             <input
+              id="doc-upload-input"
               type="file"
-              accept=".md,.pdf"
+              accept=".md"
               disabled={uploading}
               onChange={(e) => {
                 setFile(e.target.files?.[0] || null);
@@ -111,37 +122,64 @@ export default function DocsPanel({ userRole }) {
               }}
               required
             />
+            <label className="sr-only" htmlFor="doc-role-select">
+              Fallback role
+            </label>
             <select
+              id="doc-role-select"
               value={defaultRole}
               disabled={uploading}
               onChange={(e) => setDefaultRole(e.target.value)}
             >
+              <option value="">Select fallback role (optional if access_role in frontmatter)</option>
               {ROLES.map((r) => (
-                <option key={r} value={r}>Default: {r}</option>
+                <option key={r} value={r}>
+                  Fallback: {r}
+                </option>
               ))}
             </select>
             <button type="submit" className="primary-btn" disabled={uploading || !file}>
               {uploading ? "Uploading & Indexing..." : "Upload & Index"}
             </button>
           </div>
-          {status && <div className="success-banner">{status}</div>}
-          {error && <div className="error-banner">{error}</div>}
+          {status && (
+            <div className="success-banner" role="status">
+              {status}
+            </div>
+          )}
+          {error && (
+            <div className="error-banner" role="alert">
+              {error}
+            </div>
+          )}
         </form>
       )}
 
-      {!isAdmin && error && <div className="error-banner">{error}</div>}
-      {!isAdmin && status && <div className="success-banner">{status}</div>}
+      {!isAdmin && error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
+      {!isAdmin && status && (
+        <div className="success-banner" role="status">
+          {status}
+        </div>
+      )}
 
-      <div className="docs-list-card">
+      <div className="panel-card docs-list-card">
         <div className="docs-list-header">
-          <h3>
-            Accessible Documents ({normalizedQuery ? `${filteredDocs.length} of ${docs.length}` : docs.length})
-          </h3>
+          <div className="docs-heading-group">
+            <h2>Accessible Documents</h2>
+            <span className="count-pill mono-meta">
+              {normalizedQuery ? `${filteredDocs.length} / ${docs.length}` : docs.length}
+            </span>
+          </div>
+
           <div className="docs-search-bar">
             <input
               type="search"
               className="docs-search-input"
-              placeholder="Search by filename..."
+              placeholder="Filter by filename..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search documents by filename"
@@ -187,7 +225,7 @@ export default function DocsPanel({ userRole }) {
         {loadingDocs ? (
           <p className="muted docs-state-msg">Loading accessible documents...</p>
         ) : loadError ? (
-          <div className="error-banner docs-load-error">
+          <div className="error-banner docs-load-error" role="alert">
             <span>{loadError}</span>
             <button type="button" className="ghost-btn" onClick={loadDocs}>
               Retry
@@ -208,7 +246,7 @@ export default function DocsPanel({ userRole }) {
               <thead>
                 <tr>
                   <th>File Name</th>
-                  <th>Default Role</th>
+                  <th>Role</th>
                   <th>Chunks</th>
                   <th>Uploaded</th>
                   {isAdmin && <th>Actions</th>}
@@ -217,14 +255,14 @@ export default function DocsPanel({ userRole }) {
               <tbody>
                 {filteredDocs.map((d) => (
                   <tr key={d.id}>
-                    <td>{d.fileName}</td>
+                    <td className="doc-filename">{d.fileName}</td>
                     <td>
                       <span className={`role-badge role-${d.defaultRole.toLowerCase()}`}>
                         {d.defaultRole}
                       </span>
                     </td>
-                    <td>{d.chunkCount}</td>
-                    <td>{new Date(d.createdAt).toLocaleString()}</td>
+                    <td className="mono-meta">{d.chunkCount}</td>
+                    <td className="muted">{new Date(d.createdAt).toLocaleString()}</td>
                     {isAdmin && (
                       <td>
                         <button
