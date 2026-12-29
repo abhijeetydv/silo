@@ -1,0 +1,196 @@
+{
+  "documents": [
+    {
+      "fileName": "platform-onboarding.md",
+      "defaultRole": "INTERN",
+      "resourcePath": "eval/docs/platform-onboarding.md"
+    },
+    {
+      "fileName": "platform-internal-auth.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/platform-internal-auth.md"
+    },
+    {
+      "fileName": "platform-vault-rotation.md",
+      "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/platform-vault-rotation.md"
+    },
+    {
+      "fileName": "orders-service-api.md",
+      "defaultRole": "INTERN",
+      "resourcePath": "eval/docs/orders-service-api.md"
+    },
+    {
+      "fileName": "orders-deployment-runbook.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/orders-deployment-runbook.md"
+    },
+    {
+      "fileName": "orders-production-failover.md",
+      "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/orders-production-failover.md"
+    },
+    {
+      "fileName": "incident-troubleshooting.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/incident-troubleshooting.md"
+    },
+    {
+      "fileName": "incident-emergency-db-recovery.md",
+      "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/incident-emergency-db-recovery.md"
+    }
+  ],
+  "cases": [
+    {
+      "id": "EVAL-01",
+      "category": "factual",
+      "role": "INTERN",
+      "question": "How do I start the local environment?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "platform-onboarding.md", "sectionTitle": "Local Environment", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-02",
+      "category": "factual",
+      "role": "INTERN",
+      "question": "What are the Java coding standards?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "platform-onboarding.md", "sectionTitle": "Coding Standards", "chunkIndex": 1 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-03",
+      "category": "api",
+      "role": "INTERN",
+      "question": "What pagination defaults does the Orders API use?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "orders-service-api.md", "sectionTitle": "Orders API Overview", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-04",
+      "category": "api",
+      "role": "BACKEND",
+      "question": "How does internal JWT auth work across services?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-05",
+      "category": "troubleshooting",
+      "role": "BACKEND",
+      "question": "How do I diagnose Kafka consumer lag?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "incident-troubleshooting.md", "sectionTitle": "Kafka Consumer Lag", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-06",
+      "category": "troubleshooting",
+      "role": "BACKEND",
+      "question": "How do I fix Redis connection pool errors?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "incident-troubleshooting.md", "sectionTitle": "Redis Connection Errors", "chunkIndex": 1 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-07",
+      "category": "long-section",
+      "role": "BACKEND",
+      "question": "What are the canary steps in the long deployment runbook?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "orders-deployment-runbook.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-08",
+      "category": "long-section",
+      "role": "BACKEND",
+      "question": "How do we promote the canary cutover in the long deployment runbook?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "orders-deployment-runbook.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 1 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-09",
+      "category": "multi-doc",
+      "role": "BACKEND",
+      "question": "How do internal auth and the Orders API paginate and trace requests?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 0 },
+        { "fileName": "orders-service-api.md", "sectionTitle": "Orders API Overview", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-10",
+      "category": "multi-doc",
+      "role": "ADMIN",
+      "question": "What are the production failover and emergency DB recovery steps?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "orders-production-failover.md", "sectionTitle": "Production Failover", "chunkIndex": 0 },
+        { "fileName": "incident-emergency-db-recovery.md", "sectionTitle": "Emergency DB Recovery", "chunkIndex": 0 }
+      ],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-11",
+      "category": "role-restricted",
+      "role": "INTERN",
+      "question": "How do I rotate Vault root keys?",
+      "expectEmpty": true,
+      "expectedChunks": [],
+      "restrictedRoles": ["ADMIN"]
+    },
+    {
+      "id": "EVAL-12",
+      "category": "role-restricted",
+      "role": "BACKEND",
+      "question": "How do I run emergency DB recovery from S3 WAL archives?",
+      "expectEmpty": true,
+      "expectedChunks": [],
+      "restrictedRoles": ["ADMIN"]
+    },
+    {
+      "id": "EVAL-13",
+      "category": "missing-info",
+      "role": "INTERN",
+      "question": "What is the Kubernetes ingress TLS certificate renewal schedule?",
+      "expectEmpty": true,
+      "expectedChunks": [],
+      "restrictedRoles": []
+    },
+    {
+      "id": "EVAL-14",
+      "category": "contradictory",
+      "role": "BACKEND",
+      "question": "Which team owns orders-service when docs disagree?",
+      "expectEmpty": false,
+      "expectedChunks": [
+        { "fileName": "incident-troubleshooting.md", "sectionTitle": "Service Ownership Notice", "chunkIndex": 2 }
+      ],
+      "restrictedRoles": []
+    }
+  ]
+}

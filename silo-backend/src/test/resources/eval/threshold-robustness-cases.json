@@ -1,0 +1,61 @@
+[
+  {
+    "id": "ROB-01",
+    "category": "casual-phrasing",
+    "role": "INTERN",
+    "question": "hey how do i spin up postgres and run the app on my laptop?",
+    "expectEmpty": false,
+    "expectedChunks": [
+      { "fileName": "platform-onboarding.md", "sectionTitle": "Local Environment", "chunkIndex": 0 }
+    ]
+  },
+  {
+    "id": "ROB-02",
+    "category": "paraphrased",
+    "role": "INTERN",
+    "question": "what page sizes are supported when listing orders?",
+    "expectEmpty": false,
+    "expectedChunks": [
+      { "fileName": "orders-service-api.md", "sectionTitle": "Orders API Overview", "chunkIndex": 0 }
+    ]
+  },
+  {
+    "id": "ROB-03",
+    "category": "technical-terminology",
+    "role": "BACKEND",
+    "question": "what is the HS256 JWT access token TTL and tracing header?",
+    "expectEmpty": false,
+    "expectedChunks": [
+      { "fileName": "platform-onboarding.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 2 }
+    ]
+  },
+  {
+    "id": "ROB-04",
+    "category": "paraphrased-troubleshooting",
+    "role": "BACKEND",
+    "question": "lettuce redis pool is timing out, what should i tune?",
+    "expectEmpty": false,
+    "expectedChunks": [
+      { "fileName": "incident-troubleshooting.md", "sectionTitle": "Redis Connection Errors", "chunkIndex": 1 }
+    ]
+  },
+  {
+    "id": "ROB-05",
+    "category": "paraphrased-multi-doc",
+    "role": "ADMIN",
+    "question": "how do we promote a read replica and restore from WAL archives?",
+    "expectEmpty": false,
+    "expectedChunks": [
+      { "fileName": "orders-service-api.md", "sectionTitle": "Production Failover", "chunkIndex": 3 },
+      { "fileName": "incident-troubleshooting.md", "sectionTitle": "Emergency DB Recovery", "chunkIndex": 3 }
+    ]
+  },
+  {
+    "id": "ROB-06",
+    "category": "out-of-domain",
+    "role": "INTERN",
+    "question": "how do i configure Terraform state locking with DynamoDB?",
+    "expectEmpty": true,
+    "expectedChunks": []
+  }
+]

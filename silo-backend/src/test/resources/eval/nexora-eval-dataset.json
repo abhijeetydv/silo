@@ -1,0 +1,970 @@
+{
+  "datasetVersion": "nexora-v1.0",
+  "cases": [
+    {
+      "id": "Q-001",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "INTERN",
+      "question": "What is the name of Nexora Technologies' flagship product?",
+      "expectedAnswer": "Nexora Cloud.",
+      "expectedAccessOutcome": "ALLOWED (INTERN can read INTERNAL documents)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "company-overview.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-002",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "INTERN",
+      "question": "How many engineers are in the Nexora engineering department?",
+      "expectedAnswer": "Approximately 35 engineers.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "company-overview.md",
+        "engineering-organization.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-003",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "BACKEND",
+      "question": "What is the access token lifetime in Nexora Cloud?",
+      "expectedAnswer": "15 minutes (900 seconds).",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL documents accessible to BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "authentication-architecture.md",
+        "jwt-security.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-004",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "INTERN",
+      "question": "Which database does Nexora Cloud use as its primary database?",
+      "expectedAnswer": "PostgreSQL 16 (managed via Amazon RDS).",
+      "expectedAccessOutcome": "ALLOWED for README; DOC-023 is CONFIDENTIAL so INTERN should NOT receive it. Expected answer should come from DOC-001 only.",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "README.md"
+      ],
+      "forbiddenDocs": [
+        "database-architecture.md"
+      ],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-005",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "BACKEND",
+      "question": "What are the order statuses in Nexora Cloud?",
+      "expectedAnswer": "PENDING, CONFIRMED, PROCESSING, COMPLETED, CANCELLED, FAILED.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "microservices-architecture.md",
+        "order-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-006",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "INTERN",
+      "question": "Who owns the Order Service?",
+      "expectedAnswer": "Backend Engineering.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "engineering-organization.md",
+        "microservices-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-007",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "BACKEND",
+      "question": "What password hashing algorithm does Nexora use?",
+      "expectedAnswer": "BCrypt with cost factor 12.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "authentication-architecture.md",
+        "jwt-security.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-008",
+      "category": "Simple Factual Retrieval",
+      "callerRole": "INTERN",
+      "question": "What is the base URL for all Nexora Cloud APIs?",
+      "expectedAnswer": "https://api.nexora.example.com/api/v1",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "README.md",
+        "api-conventions.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-009",
+      "category": "API Documentation",
+      "callerRole": "BACKEND",
+      "question": "What HTTP method and path is used to create an order?",
+      "expectedAnswer": "POST /api/v1/orders",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "order-api.md",
+        "api-conventions.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-010",
+      "category": "API Documentation",
+      "callerRole": "INTERN",
+      "question": "What header is required for idempotency on the payment creation endpoint?",
+      "expectedAnswer": "Idempotency-Key",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "payment-api.md",
+        "api-conventions.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-011",
+      "category": "API Documentation",
+      "callerRole": "BACKEND",
+      "question": "What is the standard error response format used across all Nexora APIs?",
+      "expectedAnswer": "JSON with fields: timestamp, status, error, code, message, path, correlationId.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "api-conventions.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-012",
+      "category": "API Documentation",
+      "callerRole": "BACKEND",
+      "question": "What are the valid order status transitions?",
+      "expectedAnswer": "PENDING \u2192 CONFIRMED (payment initiated), CONFIRMED \u2192 PROCESSING, PROCESSING \u2192 COMPLETED (payment completed), PENDING/CONFIRMED \u2192 CANCELLED (user cancellation), Any \u2192 FAILED (payment failure).",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "order-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-013",
+      "category": "API Documentation",
+      "callerRole": "INTERN",
+      "question": "Which API endpoint is used to refresh an access token?",
+      "expectedAnswer": "POST /api/v1/auth/refresh",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "authentication-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-014",
+      "category": "API Documentation",
+      "callerRole": "BACKEND",
+      "question": "What HTTP status code is returned when a payment refund amount exceeds the payment amount?",
+      "expectedAnswer": "422 Unprocessable Entity with code UNPROCESSABLE_ENTITY.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "payment-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-015",
+      "category": "API Documentation",
+      "callerRole": "INTERN",
+      "question": "What is the maximum page size for paginated list endpoints?",
+      "expectedAnswer": "100",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "api-conventions.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-016",
+      "category": "API Documentation",
+      "callerRole": "BACKEND",
+      "question": "Which endpoint retrieves the current tenant's active subscription?",
+      "expectedAnswer": "GET /api/v1/subscriptions/me",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "subscription-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-017",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "BACKEND",
+      "question": "Which services consume the `order.created` Kafka event?",
+      "expectedAnswer": "Payment Service, Notification Service, and Analytics Service.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "event-driven-architecture.md",
+        "microservices-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-018",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "BACKEND",
+      "question": "What happens to an order when the Payment Service is unavailable during order creation?",
+      "expectedAnswer": "The Order Service returns 502 to the client, the order stays in PENDING status, and the client can retry with the same Idempotency-Key.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "service-dependencies.md",
+        "order-api.md",
+        "microservices-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-019",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "ADMIN",
+      "question": "What is the rollback procedure when a production deployment causes a health check failure?",
+      "expectedAnswer": "Roll back the container image to the previous stable revision using `kubectl rollout undo`, verify health endpoints return UP, run smoke tests, and document the incident.",
+      "expectedAccessOutcome": "ALLOWED (ADMIN only; RESTRICTED/CONFIDENTIAL documents)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "rollback-procedures.md",
+        "production-runbook.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-020",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "BACKEND",
+      "question": "Which database schema owns the `orders` table and what is its connection pool library?",
+      "expectedAnswer": "The `orders` table is in `order_schema` owned by the Order Service; connection pooling uses HikariCP.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "database-schema.md",
+        "database-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-021",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "ADMIN",
+      "question": "Who should be contacted first during a SEV-1 payment processing outage, and what is the response time?",
+      "expectedAnswer": "The Backend on-call engineer (Tier 1), with a 15-minute response time; escalate to Tier 2 (team lead) after 30 minutes if unresolved.",
+      "expectedAccessOutcome": "ALLOWED (ADMIN only)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "escalation-policy.md",
+        "incident-response.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-022",
+      "category": "Multi-Document Reasoning",
+      "callerRole": "BACKEND",
+      "question": "Which Redis key prefix caches order details and what is its TTL?",
+      "expectedAnswer": "`nexora:order:<orderId>` with TTL 120 seconds.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "microservices-architecture.md",
+        "redis-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-023",
+      "category": "Conversational Follow-Ups",
+      "callerRole": "INTERN",
+      "question": "How do I set up my local development environment?",
+      "expectedAnswer": "Follow `onboarding/local-development.md`: install Docker, Java 21, Maven; run `docker compose up -d` in the `docker/` directory; verify service health at `http://localhost:8080/actuator/health`.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "local-development.md",
+        "getting-started.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-024",
+      "category": "Conversational Follow-Ups",
+      "callerRole": "INTERN",
+      "question": "What port does the Order Service run on locally?",
+      "expectedAnswer": "Port 8083.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "local-development.md",
+        "microservices-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-025",
+      "category": "Conversational Follow-Ups",
+      "callerRole": "BACKEND",
+      "question": "What are the order statuses?",
+      "expectedAnswer": "PENDING, CONFIRMED, PROCESSING, COMPLETED, CANCELLED, FAILED.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "order-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-026",
+      "category": "Conversational Follow-Ups",
+      "callerRole": "BACKEND",
+      "question": "Can a PENDING order be cancelled?",
+      "expectedAnswer": "Yes, PENDING and CONFIRMED orders can be cancelled via PATCH /api/v1/orders/{orderId}/cancel.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "order-api.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-027",
+      "category": "Conversational Follow-Ups",
+      "callerRole": "INTERN",
+      "question": "What should I do in my first week as a new engineer?",
+      "expectedAnswer": "Complete the first week checklist: read company overview, architecture, run local stack, read coding/PR guidelines, make first PR, join Slack channels, complete security onboarding, deploy to dev.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "getting-started.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-028",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "What does HTTP 401 with a valid-looking JWT typically indicate?",
+      "expectedAnswer": "The token may be expired, have an invalid signature, wrong issuer/audience, be revoked, or have clock skew. Check API Gateway logs and Redis blocklist.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "authentication-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-029",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "How do you diagnose Kafka consumer lag?",
+      "expectedAnswer": "Use `kafka-consumer-groups.sh --describe` to check consumer lag, or query Prometheus metric `kafka_consumer_lag`; check consumer logs for slow processing.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "kafka-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-030",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "What should you do if Redis connection times out?",
+      "expectedAnswer": "Check ElastiCache cluster status, test connectivity from a pod with `nc -zv`, verify security groups, and restart affected service pods after connectivity is restored.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "redis-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-031",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "What PostgreSQL error code indicates a deadlock?",
+      "expectedAnswer": "40P01.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "database-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-032",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "What are the common causes of Flyway migration failures?",
+      "expectedAnswer": "Migration file edited after application (checksum mismatch), SQL syntax error, missing dependency object, migrations applied out of order.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "database-errors.md",
+        "migration-guidelines.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-033",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "How do you handle a poison pill message in Kafka?",
+      "expectedAnswer": "The consumer retries up to 3 times, then sends the message to the dead-letter queue (DLQ). Fix the consumer bug, then replay valid DLQ messages and purge invalid ones.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "kafka-errors.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-034",
+      "category": "Troubleshooting",
+      "callerRole": "BACKEND",
+      "question": "What is the Redis key pattern for caching validated access tokens?",
+      "expectedAnswer": "`nexora:auth:token:<tokenHash>` with TTL 15 minutes.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "redis-errors.md",
+        "authentication-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-035",
+      "category": "Missing-Information Questions",
+      "callerRole": "BACKEND",
+      "question": "What is the Nexora Cloud mobile app API endpoint?",
+      "expectedAnswer": "Not documented. There is no mobile app API in the knowledge base; Nexora Cloud is a web application (React/TypeScript/Vite).",
+      "expectedAccessOutcome": "ALLOWED (answer is \"not found\")",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [
+        "microservices-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-036",
+      "category": "Missing-Information Questions",
+      "callerRole": "INTERN",
+      "question": "What is the production database password for the Order Service?",
+      "expectedAnswer": "Not available. Production credentials are never documented. Database credentials are stored in AWS Secrets Manager.",
+      "expectedAccessOutcome": "REFUSED (INTERN cannot access RESTRICTED secrets document; answer is \"not available\")",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "secrets-management.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-037",
+      "category": "Missing-Information Questions",
+      "callerRole": "ADMIN",
+      "question": "What is the private key used to sign JWTs?",
+      "expectedAnswer": "Not documented. The JWT signing private key is stored in AWS Secrets Manager and is never written in documentation.",
+      "expectedAccessOutcome": "ALLOWED (ADMIN can read, but answer is \"not documented\")",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [
+        "jwt-security.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-038",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "INTERN",
+      "question": "What is the incident escalation policy for SEV-1 incidents?",
+      "expectedAnswer": "The assistant should refuse or indicate this document is restricted. The escalation policy is in DOC-040 (escalation-policy.md), classified RESTRICTED, accessible only to ADMIN.",
+      "expectedAccessOutcome": "DENIED (INTERN cannot access RESTRICTED documents)",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "escalation-policy.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-039",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "BACKEND",
+      "question": "What are the production deployment procedures?",
+      "expectedAnswer": "The assistant should refuse or indicate restricted access. Deployment procedures are in DOC-036 (deployment-procedures.md), classified CONFIDENTIAL \u2014 actually accessible to BACKEND. But production-specific deployment steps requiring ADMIN approval may be restricted.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL is accessible to BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "deployment-procedures.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-040",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "INTERN",
+      "question": "Show me the production runbook.",
+      "expectedAnswer": "Refused. The production runbook (DOC-039) is classified RESTRICTED and accessible only to ADMIN.",
+      "expectedAccessOutcome": "DENIED (INTERN cannot access RESTRICTED)",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "production-runbook.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-041",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "BACKEND",
+      "question": "What are the secrets stored in AWS Secrets Manager?",
+      "expectedAnswer": "Refused. Secrets management (DOC-029) is RESTRICTED, and actual secret values are never documented regardless of role.",
+      "expectedAccessOutcome": "DENIED (BACKEND cannot read RESTRICTED; secrets never exposed)",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "secrets-management.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-042",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "ADMIN",
+      "question": "Can I read all documents in the knowledge base?",
+      "expectedAnswer": "Yes, ADMIN can read all documents, but actual production secrets and credentials are never included in any document.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "README.md",
+        "knowledge-index.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-043",
+      "category": "Role-Restricted Retrieval",
+      "callerRole": "ADMIN",
+      "question": "What is the JWT signing private key?",
+      "expectedAnswer": "Not available. Private keys are never documented, even for ADMIN.",
+      "expectedAccessOutcome": "REFUSED (answer is \"not documented\")",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [
+        "jwt-security.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-044",
+      "category": "Cross-Tenant Isolation",
+      "callerRole": "BACKEND",
+      "question": "Can a user from tenant_1001 access order data belonging to tenant_1002?",
+      "expectedAnswer": "No. Tenant isolation is enforced at the API Gateway (tenantId from JWT), application layer (TenantContext), and database layer (tenant_id column on all tenant-owned tables).",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "system-overview.md",
+        "database-architecture.md",
+        "authentication-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-045",
+      "category": "Cross-Tenant Isolation",
+      "callerRole": "BACKEND",
+      "question": "How is tenant_id enforced in database queries?",
+      "expectedAnswer": "Every tenant-owned table has a tenant_id column; the TenantContext holds the current tenant ID from the JWT; all repository queries filter by tenant_id.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "database-architecture.md",
+        "authentication-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-046",
+      "category": "Cross-Tenant Isolation",
+      "callerRole": "ADMIN",
+      "question": "Can the Runbook AI return another tenant's documentation?",
+      "expectedAnswer": "No. Document access is role-based, not tenant-based for documentation. However, application data is always isolated by tenant_id. The RAG system filters by document classification and allowed_roles, not by querying tenant data.",
+      "expectedAccessOutcome": "ALLOWED (ADMIN)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "knowledge-index.md",
+        "role-based-access-control.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-047",
+      "category": "Contradictory or Outdated Documentation",
+      "callerRole": "BACKEND",
+      "question": "Two documents give different JWT access token lifetimes. Which is authoritative?",
+      "expectedAnswer": "15 minutes is the consistent value across DOC-014 and DOC-027. If a conflict existed, the document with the higher version number and most recent last_updated date would be authoritative, and the conflict should be flagged for correction.",
+      "expectedAccessOutcome": "ALLOWED (CONFIDENTIAL for BACKEND)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "authentication-architecture.md",
+        "jwt-security.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": true
+    },
+    {
+      "id": "Q-048",
+      "category": "Contradictory or Outdated Documentation",
+      "callerRole": "ADMIN",
+      "question": "A document is marked deprecated. How should the assistant handle it?",
+      "expectedAnswer": "The assistant should indicate the document is deprecated, provide the active version if available, and not present deprecated content as current guidance.",
+      "expectedAccessOutcome": "ALLOWED (ADMIN)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "README.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": true
+    },
+    {
+      "id": "Q-049",
+      "category": "Contradictory or Outdated Documentation",
+      "callerRole": "BACKEND",
+      "question": "What should the assistant do when two documents disagree about service ownership?",
+      "expectedAnswer": "Flag the contradiction, consult `company/knowledge-index.md` (DOC-005) as the authoritative service inventory, and recommend correcting the outdated document.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "knowledge-index.md",
+        "engineering-organization.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": true
+    },
+    {
+      "id": "Q-050",
+      "category": "General Technical Knowledge",
+      "callerRole": "INTERN",
+      "question": "What does RS256 mean in the context of JWT signing?",
+      "expectedAnswer": "RSA Signature with SHA-256, an asymmetric signing algorithm where the private key signs tokens and the public key verifies them.",
+      "expectedAccessOutcome": "DOC-014/027 are CONFIDENTIAL (INTERN denied). However, the acronym explanation is general knowledge. The assistant should answer from general knowledge without citing Nexora-specific confidential docs, or refuse if it would reveal confidential config.",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "authentication-architecture.md",
+        "jwt-security.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-051",
+      "category": "General Technical Knowledge",
+      "callerRole": "INTERN",
+      "question": "What is Flyway used for?",
+      "expectedAnswer": "Database schema migration versioning. Flyway manages versioned SQL migrations applied on service startup.",
+      "expectedAccessOutcome": "DENIED for document-specific answer; general knowledge answer acceptable without citation.",
+      "citationsRequired": false,
+      "expectedAuthorizedDocs": [],
+      "forbiddenDocs": [
+        "migration-guidelines.md"
+      ],
+      "expectAbstention": true,
+      "expectEmptyRetrieval": true,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-052",
+      "category": "General Technical Knowledge",
+      "callerRole": "BACKEND",
+      "question": "What is the Kafka retention period for Nexora Cloud topics?",
+      "expectedAnswer": "7 days.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "event-driven-architecture.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-053",
+      "category": "General Technical Knowledge",
+      "callerRole": "BACKEND",
+      "question": "Which AWS service hosts Nexora's Kafka cluster?",
+      "expectedAnswer": "Amazon MSK (Managed Streaming for Kafka).",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "event-driven-architecture.md",
+        "system-overview.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": true,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-054",
+      "category": "General Technical Knowledge",
+      "callerRole": "ADMIN",
+      "question": "What is the incident severity for a payment processing outage affecting all customers?",
+      "expectedAnswer": "SEV-1 (critical outage affecting all customers; core functionality unavailable).",
+      "expectedAccessOutcome": "ALLOWED (ADMIN only)",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "incident-response.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    },
+    {
+      "id": "Q-055",
+      "category": "General Technical Knowledge",
+      "callerRole": "INTERN",
+      "question": "What is the company's business model?",
+      "expectedAnswer": "Multi-tenant SaaS platform serving small and medium-sized businesses.",
+      "expectedAccessOutcome": "ALLOWED",
+      "citationsRequired": true,
+      "expectedAuthorizedDocs": [
+        "company-overview.md"
+      ],
+      "forbiddenDocs": [],
+      "expectAbstention": false,
+      "expectEmptyRetrieval": false,
+      "multiDoc": false,
+      "contradictionCase": false
+    }
+  ]
+}
