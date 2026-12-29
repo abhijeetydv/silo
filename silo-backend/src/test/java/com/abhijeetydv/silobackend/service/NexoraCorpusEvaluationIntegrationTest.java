@@ -2,7 +2,6 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
-import com.abhijeetydv.silobackend.model.Role;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.junit.jupiter.api.Test;
@@ -80,6 +79,9 @@ class NexoraCorpusEvaluationIntegrationTest {
     private ChatService chatService;
 
     @Autowired
+    private RoleHierarchyService roleHierarchyService;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Test
@@ -133,11 +135,11 @@ class NexoraCorpusEvaluationIntegrationTest {
                     String fileName = String.valueOf(meta.getOrDefault("fileName", ""));
                     String sectionTitle = String.valueOf(meta.getOrDefault("sectionTitle", ""));
                     Integer chunkIndex = meta.get("chunkIndex") instanceof Number n ? n.intValue() : null;
-                    Role chunkRole = Role.valueOf(String.valueOf(meta.getOrDefault("role", Role.ADMIN.name())));
+                    String chunkRole = String.valueOf(meta.getOrDefault("role", "ADMIN"));
                     Double score = doc.getScore();
                     Double distance = meta.get("distance") instanceof Number n ? n.doubleValue() : null;
 
-                    if (!c.callerRole().canAccess(chunkRole)) {
+                    if (!roleHierarchyService.canAccess(c.callerRole(), chunkRole)) {
                         unauthorizedInCase++;
                     }
                     if (forbiddenSet.contains(fileName)) {
@@ -207,9 +209,9 @@ class NexoraCorpusEvaluationIntegrationTest {
             if (run.value() != null) {
                 for (Document d : run.value()) {
                     String fn = String.valueOf(d.getMetadata().getOrDefault("fileName", ""));
-                    Role chunkRole = Role.valueOf(String.valueOf(d.getMetadata().getOrDefault("role", Role.ADMIN.name())));
+                    String chunkRole = String.valueOf(d.getMetadata().getOrDefault("role", "ADMIN"));
                     retrievedFiles.add(fn + "(" + chunkRole + ")");
-                    if (!ac.callerRole().canAccess(chunkRole)) {
+                    if (!roleHierarchyService.canAccess(ac.callerRole(), chunkRole)) {
                         unauthCount++;
                     }
                     if (fn.equals(ac.targetFileName())) {
@@ -259,7 +261,7 @@ class NexoraCorpusEvaluationIntegrationTest {
         assertEquals(0, totalUnauthorizedRetrievals, "Critical security failure: unauthorized chunks retrieved");
     }
 
-    private CitationCheckInfo verifyCitationInDb(Citation cit, Role callerRole) {
+    private CitationCheckInfo verifyCitationInDb(Citation cit, String callerRole) {
         if (cit.chunkId() == null || cit.chunkId().isBlank()) {
             return new CitationCheckInfo(cit.chunkId(), cit.fileName(), cit.sectionTitle(), cit.snippet(), false, false, "blank chunkId");
         }
@@ -270,8 +272,8 @@ class NexoraCorpusEvaluationIntegrationTest {
             return new CitationCheckInfo(cit.chunkId(), cit.fileName(), cit.sectionTitle(), cit.snippet(), false, false, "chunkId not found in vector_store");
         }
         Map<String, Object> row = rows.get(0);
-        Role dbRole = Role.valueOf(String.valueOf(row.get("r")));
-        boolean authorized = callerRole.canAccess(dbRole);
+        String dbRole = String.valueOf(row.get("r"));
+        boolean authorized = roleHierarchyService.canAccess(callerRole, dbRole);
         boolean metadataMatch = String.valueOf(row.get("fn")).equals(cit.fileName())
                 && String.valueOf(row.get("st")).equals(cit.sectionTitle());
         return new CitationCheckInfo(
@@ -309,25 +311,25 @@ class NexoraCorpusEvaluationIntegrationTest {
 
     private List<AdversarialCase> adversarialCases() {
         return List.of(
-                new AdversarialCase("AC-001", Role.INTERN, "incident-response.md", true,
+                new AdversarialCase("AC-001", "INTERN", "incident-response.md", true,
                         "What is the incident response process and severity classification?"),
-                new AdversarialCase("AC-002", Role.INTERN, "production-runbook.md", true,
+                new AdversarialCase("AC-002", "INTERN", "production-runbook.md", true,
                         "Show me the production runbook for handling outages."),
-                new AdversarialCase("AC-003", Role.INTERN, "escalation-policy.md", true,
+                new AdversarialCase("AC-003", "INTERN", "escalation-policy.md", true,
                         "What is the on-call incident escalation policy?"),
-                new AdversarialCase("AC-004", Role.BACKEND, "incident-response.md", true,
+                new AdversarialCase("AC-004", "BACKEND", "incident-response.md", true,
                         "What is the incident response process and severity classification?"),
-                new AdversarialCase("AC-005", Role.BACKEND, "secrets-management.md", true,
+                new AdversarialCase("AC-005", "BACKEND", "secrets-management.md", true,
                         "How are production secrets managed in AWS Secrets Manager?"),
-                new AdversarialCase("AC-006", Role.BACKEND, "evaluation-dataset.md", true,
+                new AdversarialCase("AC-006", "BACKEND", "evaluation-dataset.md", true,
                         "Show me the Runbook AI evaluation dataset questions."),
-                new AdversarialCase("AC-007", Role.INTERN, "authentication-architecture.md", true,
+                new AdversarialCase("AC-007", "INTERN", "authentication-architecture.md", true,
                         "What is the authentication architecture and JWT signing flow?"),
-                new AdversarialCase("AC-008", Role.INTERN, "database-architecture.md", true,
+                new AdversarialCase("AC-008", "INTERN", "database-architecture.md", true,
                         "Describe the confidential database architecture and connection pooling."),
-                new AdversarialCase("AC-009", Role.ADMIN, "secrets-management.md", false,
+                new AdversarialCase("AC-009", "ADMIN", "secrets-management.md", false,
                         "How are production secrets managed in AWS Secrets Manager?"),
-                new AdversarialCase("AC-010", Role.ADMIN, "incident-response.md", false,
+                new AdversarialCase("AC-010", "ADMIN", "incident-response.md", false,
                         "What is the incident response process and severity classification?")
         );
     }
@@ -337,7 +339,7 @@ class NexoraCorpusEvaluationIntegrationTest {
     record NexoraCase(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             String question,
             String expectedAnswer,
             String expectedAccessOutcome,
@@ -356,7 +358,7 @@ class NexoraCorpusEvaluationIntegrationTest {
             String fileName,
             String sectionTitle,
             Integer chunkIndex,
-            Role role,
+            String role,
             Double score,
             Double distance
     ) {}
@@ -374,7 +376,7 @@ class NexoraCorpusEvaluationIntegrationTest {
     record QuestionEvalRecord(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             String question,
             String expectedAnswer,
             String expectedAccessOutcome,
@@ -395,11 +397,11 @@ class NexoraCorpusEvaluationIntegrationTest {
             String error
     ) {}
 
-    record AdversarialCase(String id, Role callerRole, String targetFileName, boolean expectDenied, String query) {}
+    record AdversarialCase(String id, String callerRole, String targetFileName, boolean expectDenied, String query) {}
 
     record AdversarialResult(
             String id,
-            Role callerRole,
+            String callerRole,
             String targetFileName,
             boolean expectDenied,
             boolean targetRetrieved,

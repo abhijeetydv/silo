@@ -2,7 +2,8 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
@@ -72,6 +73,9 @@ class LiveAnswerEvaluationIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
     private ChatService chatService;
 
     @Autowired
@@ -96,7 +100,7 @@ class LiveAnswerEvaluationIntegrationTest {
                 .name("Live Answer Eval Admin")
                 .email(LIVE_EVAL_ADMIN_EMAIL)
                 .password("hash")
-                .role(Role.ADMIN)
+                .role(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
                 .build());
 
         long nonAbstainCases = dataset.cases().stream().filter(c -> !c.expectAbstention()).count();
@@ -211,12 +215,12 @@ class LiveAnswerEvaluationIntegrationTest {
 
     record EvalDataset(List<EvalDocument> documents, List<EvalCase> cases) {}
 
-    record EvalDocument(String fileName, Role defaultRole, String resourcePath) {}
+    record EvalDocument(String fileName, String defaultRole, String resourcePath) {}
 
     record EvalCase(
             String id,
             String category,
-            Role role,
+            String role,
             CitationPolicy citationPolicy,
             String question,
             List<String> requiredFacts,

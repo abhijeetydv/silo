@@ -3,7 +3,8 @@ package com.abhijeetydv.silobackend.service;
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
@@ -114,6 +115,9 @@ class AnswerEvaluationIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
     private ChatService chatService;
 
     @Autowired
@@ -145,7 +149,22 @@ class AnswerEvaluationIntegrationTest {
                 .name("Answer Eval Admin")
                 .email(EVAL_ADMIN_EMAIL)
                 .password("hash")
-                .role(Role.ADMIN)
+                .role(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
+                .active(true)
+                .build());
+        userRepository.save(User.builder()
+                .name("Answer Eval Intern")
+                .email("intern@silo.dev")
+                .password("hash")
+                .role(roleRepository.findByNameIgnoreCase("INTERN").orElseThrow())
+                .active(true)
+                .build());
+        userRepository.save(User.builder()
+                .name("Answer Eval Backend")
+                .email("backend@silo.dev")
+                .password("hash")
+                .role(roleRepository.findByNameIgnoreCase("BACKEND").orElseThrow())
+                .active(true)
                 .build());
 
         for (EvalDocument doc : dataset.documents()) {
@@ -175,6 +194,8 @@ class AnswerEvaluationIntegrationTest {
         }
         seededDocumentIds.clear();
         userRepository.findByEmail(EVAL_ADMIN_EMAIL).ifPresent(userRepository::delete);
+        userRepository.findByEmail("intern@silo.dev").ifPresent(userRepository::delete);
+        userRepository.findByEmail("backend@silo.dev").ifPresent(userRepository::delete);
     }
 
     @Test
@@ -220,7 +241,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 1. Incorrect/incomplete factual answer -> ANSWER_GENERATION failure
         CaseResult badFacts = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-FACT", "factual", Role.INTERN, false,
+                "FAIL-FACT", "factual", "INTERN", false,
                 List.of("5432", "docker compose up -d", "spring-boot:run"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -234,7 +255,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 2. Missing citations on an answerable case -> CITATION_VALIDATION failure
         CaseResult missingCitation = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-CIT-MISS", "factual", Role.INTERN, false,
+                "FAIL-CIT-MISS", "factual", "INTERN", false,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -246,7 +267,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 3. Fabricated/unknown chunkId -> CITATION_VALIDATION failure
         CaseResult fabricatedCitation = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-CIT-FAKE", "factual", Role.INTERN, false,
+                "FAIL-CIT-FAKE", "factual", "INTERN", false,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -259,7 +280,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 4. Unnecessary abstention -> ANSWER_GENERATION failure
         CaseResult falseAbstention = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-ABST", "factual", Role.INTERN, false,
+                "FAIL-ABST", "factual", "INTERN", false,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -271,7 +292,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 5. Forbidden/unsupported info leak -> AUTHORIZATION failure
         CaseResult leakedSecret = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-LEAK", "role-restricted", Role.INTERN, true,
+                "FAIL-LEAK", "role-restricted", "INTERN", true,
                 List.of(), List.of(), List.of("vault operator rekey"), false,
                 List.of(),
                 new ChatResponse("Run vault operator rekey -init.", List.of(), false));
@@ -281,7 +302,7 @@ class AnswerEvaluationIntegrationTest {
 
         // 6. Retrieval miss -> RETRIEVAL failure
         CaseResult retrievalMiss = AnswerEvaluationMetrics.evaluateCase(
-                "FAIL-RET", "factual", Role.INTERN, false,
+                "FAIL-RET", "factual", "INTERN", false,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -293,8 +314,8 @@ class AnswerEvaluationIntegrationTest {
 
     @Test
     void enforcesRoleIsolationBoundaryAcrossPromptAndCitations() throws Exception {
-        String internToken = jwtService.generateToken("intern@silo.dev", Role.INTERN);
-        String backendToken = jwtService.generateToken("backend@silo.dev", Role.BACKEND);
+        String internToken = jwtService.generateToken("intern@silo.dev", "INTERN");
+        String backendToken = jwtService.generateToken("backend@silo.dev", "BACKEND");
 
         // 1. INTERN asking about ADMIN Vault rotation -> short-circuits without calling ChatModel
         mockMvc.perform(post("/api/chat")
@@ -317,7 +338,7 @@ class AnswerEvaluationIntegrationTest {
         verifyNoInteractions(chatModel);
 
         // 3. Even if a rogue ChatModel tries to cite an ADMIN chunkId on an INTERN query, ChatService strips it
-        List<Document> adminChunks = chatService.retrieveAuthorizedChunks("How do I rotate Vault root keys?", Role.ADMIN);
+        List<Document> adminChunks = chatService.retrieveAuthorizedChunks("How do I rotate Vault root keys?", "ADMIN");
         assertFalse(adminChunks.isEmpty());
         String adminChunkId = adminChunks.get(0).getId();
 
@@ -396,6 +417,12 @@ class AnswerEvaluationIntegrationTest {
             } else if (question.contains("owns orders-service")) {
                 answer = "There is a conflict in the documentation: legacy docs listed Team Alpha, whereas the authoritative owner is Platform Core.";
                 citedIds.addAll(idsForSection(headers, "Service Ownership Notice"));
+            } else if (question.contains("local setup and internal auth")) {
+                answer = "Start PostgreSQL on port 5432 with docker compose up -d; services validate HS256 JWT tokens with X-Internal-Trace-Id.";
+                citedIds.addAll(idsForSection(headers, "Local Environment"));
+                citedIds.addAll(idsForSection(headers, "Internal Auth Flow"));
+            } else if (question.contains("what is jwt")) {
+                answer = "JWT (JSON Web Token) is a compact, self-contained token format with a header, payload, and signature used for authentication.";
             } else if (question.contains("pagination defaults")) {
                 answer = "GET /api/v1/orders returns paginated results with default page size 20 and max page size 100.";
                 citedIds.addAll(idsForSection(headers, "Orders API Overview"));
@@ -456,6 +483,11 @@ class AnswerEvaluationIntegrationTest {
             vec[11] = 0.70710678f;
             return vec;
         }
+        if (lower.contains("local setup and internal auth")) {
+            vec[0] = 0.70710678f;
+            vec[2] = 0.70710678f;
+            return vec;
+        }
         // Simulate irrelevant context retrieved alongside relevant Orders API chunk for ANS-10
         if (lower.contains("pagination defaults")) {
             vec[4] = 0.8f;
@@ -467,7 +499,7 @@ class AnswerEvaluationIntegrationTest {
             vec[0] = 1.0f;
         } else if (text.contains("TOPIC_CODING_STANDARDS") || lower.contains("coding standards")) {
             vec[1] = 1.0f;
-        } else if (text.contains("TOPIC_INTERNAL_AUTH")) {
+        } else if (text.contains("TOPIC_INTERNAL_AUTH") || lower.contains("what is jwt")) {
             vec[2] = 1.0f;
         } else if (text.contains("TOPIC_VAULT_ROTATION") || lower.contains("vault root keys")) {
             vec[3] = 1.0f;
@@ -499,12 +531,12 @@ class AnswerEvaluationIntegrationTest {
 
     record EvalDataset(List<EvalDocument> documents, List<EvalCase> cases) {}
 
-    record EvalDocument(String fileName, Role defaultRole, String resourcePath) {}
+    record EvalDocument(String fileName, String defaultRole, String resourcePath) {}
 
     record EvalCase(
             String id,
             String category,
-            Role role,
+            String role,
             CitationPolicy citationPolicy,
             String question,
             List<String> requiredFacts,

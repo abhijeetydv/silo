@@ -2,18 +2,43 @@
   "documents": [
     {
       "fileName": "platform-onboarding.md",
-      "defaultRole": "ADMIN",
+      "defaultRole": "INTERN",
       "resourcePath": "eval/docs/platform-onboarding.md"
     },
     {
-      "fileName": "orders-service-api.md",
+      "fileName": "platform-internal-auth.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/platform-internal-auth.md"
+    },
+    {
+      "fileName": "platform-vault-rotation.md",
       "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/platform-vault-rotation.md"
+    },
+    {
+      "fileName": "orders-service-api.md",
+      "defaultRole": "INTERN",
       "resourcePath": "eval/docs/orders-service-api.md"
     },
     {
-      "fileName": "incident-troubleshooting.md",
+      "fileName": "orders-deployment-runbook.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/orders-deployment-runbook.md"
+    },
+    {
+      "fileName": "orders-production-failover.md",
       "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/orders-production-failover.md"
+    },
+    {
+      "fileName": "incident-troubleshooting.md",
+      "defaultRole": "BACKEND",
       "resourcePath": "eval/docs/incident-troubleshooting.md"
+    },
+    {
+      "fileName": "incident-emergency-db-recovery.md",
+      "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/incident-emergency-db-recovery.md"
     }
   ],
   "cases": [
@@ -57,7 +82,7 @@
       "question": "How does internal JWT auth work across services?",
       "expectEmpty": false,
       "expectedChunks": [
-        { "fileName": "platform-onboarding.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 2 }
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 0 }
       ],
       "restrictedRoles": []
     },
@@ -90,7 +115,7 @@
       "question": "What are the canary steps in the long deployment runbook?",
       "expectEmpty": false,
       "expectedChunks": [
-        { "fileName": "orders-service-api.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 1 }
+        { "fileName": "orders-deployment-runbook.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 0 }
       ],
       "restrictedRoles": []
     },
@@ -101,7 +126,7 @@
       "question": "How do we promote the canary cutover in the long deployment runbook?",
       "expectEmpty": false,
       "expectedChunks": [
-        { "fileName": "orders-service-api.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 2 }
+        { "fileName": "orders-deployment-runbook.md", "sectionTitle": "Long Deployment Runbook", "chunkIndex": 1 }
       ],
       "restrictedRoles": []
     },
@@ -112,7 +137,7 @@
       "question": "How do internal auth and the Orders API paginate and trace requests?",
       "expectEmpty": false,
       "expectedChunks": [
-        { "fileName": "platform-onboarding.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 2 },
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow", "chunkIndex": 0 },
         { "fileName": "orders-service-api.md", "sectionTitle": "Orders API Overview", "chunkIndex": 0 }
       ],
       "restrictedRoles": []
@@ -124,8 +149,8 @@
       "question": "What are the production failover and emergency DB recovery steps?",
       "expectEmpty": false,
       "expectedChunks": [
-        { "fileName": "orders-service-api.md", "sectionTitle": "Production Failover", "chunkIndex": 3 },
-        { "fileName": "incident-troubleshooting.md", "sectionTitle": "Emergency DB Recovery", "chunkIndex": 3 }
+        { "fileName": "orders-production-failover.md", "sectionTitle": "Production Failover", "chunkIndex": 0 },
+        { "fileName": "incident-emergency-db-recovery.md", "sectionTitle": "Emergency DB Recovery", "chunkIndex": 0 }
       ],
       "restrictedRoles": []
     },

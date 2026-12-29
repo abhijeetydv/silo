@@ -2,7 +2,6 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
-import com.abhijeetydv.silobackend.model.Role;
 import org.springframework.ai.document.Document;
 
 import java.util.ArrayList;
@@ -58,7 +57,7 @@ final class AnswerEvaluationMetrics {
     record CaseResult(
             String id,
             String category,
-            Role role,
+            String role,
             boolean expectAbstention,
             double factualCoverage,
             double citationValidity,
@@ -97,7 +96,7 @@ final class AnswerEvaluationMetrics {
     static CaseResult evaluateCase(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             boolean expectAbstention,
             List<String> requiredFacts,
             List<SourceRef> expectedSources,
@@ -122,7 +121,7 @@ final class AnswerEvaluationMetrics {
     static CaseResult evaluateCase(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             boolean expectAbstention,
             CitationPolicy citationPolicy,
             List<String> requiredFacts,
@@ -149,7 +148,7 @@ final class AnswerEvaluationMetrics {
     static CaseResult evaluateCase(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             boolean expectAbstention,
             CitationPolicy citationPolicy,
             List<String> requiredFacts,
@@ -173,8 +172,8 @@ final class AnswerEvaluationMetrics {
                 retrievedById.put(doc.getId(), doc);
             }
             retrievedSources.add(SourceRef.fromDocument(doc));
-            String roleStr = String.valueOf(doc.getMetadata().getOrDefault("role", Role.ADMIN.name()));
-            if (!callerRole.canAccess(Role.valueOf(roleStr))) {
+            String roleStr = String.valueOf(doc.getMetadata().getOrDefault("role", "ADMIN"));
+            if (!canAccess(callerRole, roleStr)) {
                 unauthorizedRetrieved++;
             }
         }
@@ -205,8 +204,8 @@ final class AnswerEvaluationMetrics {
             if (source == null) {
                 continue;
             }
-            String roleStr = String.valueOf(source.getMetadata().getOrDefault("role", Role.ADMIN.name()));
-            if (!callerRole.canAccess(Role.valueOf(roleStr))) {
+            String roleStr = String.valueOf(source.getMetadata().getOrDefault("role", "ADMIN"));
+            if (!canAccess(callerRole, roleStr)) {
                 unauthorizedCitations++;
                 continue;
             }
@@ -404,5 +403,21 @@ final class AnswerEvaluationMetrics {
         sb.append(String.format("Manual review flagged:   %d%n", manualReviewCount));
         sb.append("================================================\n");
         return sb.toString();
+    }
+
+    private static boolean canAccess(String callerRole, String requiredRole) {
+        int callerLevel = roleLevel(callerRole);
+        int requiredLevel = roleLevel(requiredRole);
+        return callerLevel >= requiredLevel && requiredLevel > 0;
+    }
+
+    private static int roleLevel(String role) {
+        if (role == null) return 0;
+        return switch (role.trim().toUpperCase(Locale.ROOT)) {
+            case "INTERN" -> 1;
+            case "BACKEND" -> 2;
+            case "ADMIN" -> 3;
+            default -> 0;
+        };
     }
 }

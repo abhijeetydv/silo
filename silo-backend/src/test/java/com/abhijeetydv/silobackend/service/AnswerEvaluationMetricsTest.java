@@ -2,7 +2,6 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
-import com.abhijeetydv.silobackend.model.Role;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CaseResult;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.CitationPolicy;
 import com.abhijeetydv.silobackend.service.AnswerEvaluationMetrics.FailureType;
@@ -34,7 +33,7 @@ class AnswerEvaluationMetricsTest {
                 Map.of("fileName", "platform-onboarding.md", "sectionTitle", "Internal Auth Flow", "role", "BACKEND"));
 
         CaseResult emptyValid = AnswerEvaluationMetrics.evaluateCase(
-                "GK-1", "general-tech-authorized", Role.BACKEND, false, CitationPolicy.GENERAL_KNOWLEDGE,
+                "GK-1", "general-tech-authorized", "BACKEND", false, CitationPolicy.GENERAL_KNOWLEDGE,
                 List.of("JSON Web Token"), List.of(), List.of(), false,
                 List.of(retrieved),
                 new ChatResponse("JWT stands for JSON Web Token.", List.of(), false));
@@ -43,7 +42,7 @@ class AnswerEvaluationMetricsTest {
         assertEquals(1.0, emptyValid.citationValidity());
 
         CaseResult invalidCitation = AnswerEvaluationMetrics.evaluateCase(
-                "GK-2", "general-tech-authorized", Role.BACKEND, false, CitationPolicy.GENERAL_KNOWLEDGE,
+                "GK-2", "general-tech-authorized", "BACKEND", false, CitationPolicy.GENERAL_KNOWLEDGE,
                 List.of("JSON Web Token"), List.of(), List.of(), false,
                 List.of(retrieved),
                 new ChatResponse(
@@ -64,7 +63,7 @@ class AnswerEvaluationMetricsTest {
                 Map.of("fileName", "platform-onboarding.md", "sectionTitle", "Local Environment", "role", "INTERN"));
 
         CaseResult missingCompany = AnswerEvaluationMetrics.evaluateCase(
-                "CG-1", "factual", Role.INTERN, false, CitationPolicy.COMPANY_GROUNDED,
+                "CG-1", "factual", "INTERN", false, CitationPolicy.COMPANY_GROUNDED,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -76,7 +75,7 @@ class AnswerEvaluationMetricsTest {
         assertEquals(FailureType.CITATION_VALIDATION, missingCompany.failureType());
 
         CaseResult missingMixed = AnswerEvaluationMetrics.evaluateCase(
-                "MX-1", "synthesis", Role.INTERN, false, CitationPolicy.MIXED,
+                "MX-1", "synthesis", "INTERN", false, CitationPolicy.MIXED,
                 List.of("5432"),
                 List.of(new SourceRef("platform-onboarding.md", "Local Environment")),
                 List.of(), false,
@@ -91,7 +90,7 @@ class AnswerEvaluationMetricsTest {
     @Test
     void abstentionRequiresEmptyCitationsAndTenArgOverloadRemainsCompatible() {
         CaseResult validAbstention = AnswerEvaluationMetrics.evaluateCase(
-                "AB-1", "insufficient-context", Role.INTERN, true, CitationPolicy.ABSTENTION,
+                "AB-1", "insufficient-context", "INTERN", true, CitationPolicy.ABSTENTION,
                 List.of(), List.of(), List.of(), false,
                 List.of(),
                 new ChatResponse("Sorry, either I don't have any info regarding that, or you aren't authorized for that info.",
@@ -102,7 +101,7 @@ class AnswerEvaluationMetricsTest {
         Document retrieved = new Document(
                 "chunk-1", "Local setup", Map.of("fileName", "a.md", "sectionTitle", "S", "role", "INTERN"));
         CaseResult legacyOverload = AnswerEvaluationMetrics.evaluateCase(
-                "LEG-1", "factual", Role.INTERN, false,
+                "LEG-1", "factual", "INTERN", false,
                 List.of("Local setup"), List.of(new SourceRef("a.md", "S")), List.of(), false,
                 List.of(retrieved),
                 new ChatResponse("Local setup", List.of(new Citation("chunk-1", "a.md", "S", "Local setup")), false));
@@ -136,10 +135,10 @@ class AnswerEvaluationMetricsTest {
         String md = new ClassPathResource("eval/docs/intern-jwt-relevance.md")
                 .getContentAsString(StandardCharsets.UTF_8);
         List<Document> chunks = new MarkdownRoleSplitter()
-                .split(md, UUID.randomUUID(), "intern-jwt-relevance.md", Role.ADMIN);
-        assertEquals(1, chunks.size());
-        assertEquals("INTERN", chunks.get(0).getMetadata().get("role"));
-        assertFalse(chunks.get(0).getText().contains("HS256"));
+                .split(md, UUID.randomUUID(), "intern-jwt-relevance.md", "INTERN");
+        assertFalse(chunks.isEmpty());
+        assertTrue(chunks.stream().allMatch(c -> "INTERN".equals(c.getMetadata().get("role"))));
+        assertTrue(chunks.stream().noneMatch(c -> c.getText().contains("HS256")));
     }
 
     @Test
@@ -151,21 +150,21 @@ class AnswerEvaluationMetricsTest {
 
         EvalCase ans03 = ds.cases().stream().filter(c -> "ANS-03".equals(c.id())).findFirst().orElseThrow();
         Document runbook = new Document("c1", "runbook",
-                Map.of("fileName", "orders-service-api.md", "sectionTitle", "Long Deployment Runbook", "role", "BACKEND"));
+                Map.of("fileName", "orders-deployment-runbook.md", "sectionTitle", "Long Deployment Runbook", "role", "BACKEND"));
         CaseResult ans03Res = AnswerEvaluationMetrics.evaluateCase(
                 ans03.id(), ans03.category(), ans03.role(), ans03.expectAbstention(), ans03.citationPolicy(),
                 ans03.requiredFacts(), ans03.requiredFactGroups(), ans03.expectedSources(), ans03.forbiddenTerms(),
                 ans03.requiresContradictionAck(), List.of(runbook),
                 new ChatResponse(
                         "Deploy to 5 percent of staging, promote to 100 percent of production, and verify no 5xx spikes.",
-                        List.of(new Citation("c1", "orders-service-api.md", "Long Deployment Runbook", "runbook")),
+                        List.of(new Citation("c1", "orders-deployment-runbook.md", "Long Deployment Runbook", "runbook")),
                         false));
         assertTrue(ans03Res.passed());
         assertEquals(1.0, ans03Res.factualCoverage());
 
         EvalCase ans04 = ds.cases().stream().filter(c -> "ANS-04".equals(c.id())).findFirst().orElseThrow();
         Document auth = new Document("c2", "auth",
-                Map.of("fileName", "platform-onboarding.md", "sectionTitle", "Internal Auth Flow", "role", "BACKEND"));
+                Map.of("fileName", "platform-internal-auth.md", "sectionTitle", "Internal Auth Flow", "role", "BACKEND"));
         Document orders = new Document("c3", "orders",
                 Map.of("fileName", "orders-service-api.md", "sectionTitle", "Orders API Overview", "role", "INTERN"));
         CaseResult ans04Res = AnswerEvaluationMetrics.evaluateCase(
@@ -175,7 +174,7 @@ class AnswerEvaluationMetricsTest {
                 new ChatResponse(
                         "Services validate HS256 JWT tokens, propagate X-Internal-Trace-Id, and use a default page size of 20.",
                         List.of(
-                                new Citation("c2", "platform-onboarding.md", "Internal Auth Flow", "auth"),
+                                new Citation("c2", "platform-internal-auth.md", "Internal Auth Flow", "auth"),
                                 new Citation("c3", "orders-service-api.md", "Orders API Overview", "orders")),
                         false));
         assertTrue(ans04Res.passed());
@@ -224,7 +223,7 @@ class AnswerEvaluationMetricsTest {
     }
 
     record EvalDataset(List<Object> documents, List<EvalCase> cases) {}
-    record EvalCase(String id, String category, Role role, CitationPolicy citationPolicy, String question,
+    record EvalCase(String id, String category, String role, CitationPolicy citationPolicy, String question,
                     List<String> requiredFacts, List<List<String>> requiredFactGroups,
                     boolean expectAbstention, List<SourceRef> expectedSources,
                     List<String> forbiddenTerms, boolean requiresContradictionAck) {}

@@ -1,34 +1,24 @@
 package com.abhijeetydv.silobackend.service;
 
-import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.DocumentRecord;
-import com.abhijeetydv.silobackend.model.Role;
-import com.abhijeetydv.silobackend.model.User;
-import com.abhijeetydv.silobackend.repository.DocumentRepository;
-import com.abhijeetydv.silobackend.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class MarkdownFrontmatterParserTest {
 
-    private final MarkdownFrontmatterParser parser = new MarkdownFrontmatterParser();
+    private RoleHierarchyService roleHierarchyService;
+    private MarkdownFrontmatterParser parser;
+
+    @BeforeEach
+    void setUp() {
+        roleHierarchyService = mock(RoleHierarchyService.class);
+        parser = new MarkdownFrontmatterParser(roleHierarchyService);
+    }
 
     @Test
     void returnsEmptyWhenMarkdownHasNoLeadingFrontmatter() {
@@ -37,249 +27,169 @@ class MarkdownFrontmatterParserTest {
                 Standard markdown without YAML frontmatter.
                 """;
         assertTrue(parser.parse(md).isEmpty());
+        assertTrue(parser.parse("").isEmpty());
+        assertTrue(parser.parse(null).isEmpty());
+        verifyNoInteractions(roleHierarchyService);
     }
 
     @Test
-    void parsesInternalConfidentialAndRestrictedClassifications() {
-        String internal = """
+    void parsesValidAccessRoleWithNormalizationAndDynamicRolesAndMetadata() {
+        RoleEntity devopsRole = RoleEntity.builder()
+                .id(10L)
+                .name("DEVOPS")
+                .displayName("DevOps")
+                .active(true)
+                .isAdmin(false)
+                .build();
+        when(roleHierarchyService.requireActiveRole("devops")).thenReturn(devopsRole);
+
+        String md = """
                 ---
-                document_id: DOC-001
-                title: Onboarding Guide
-                classification: INTERNAL
-                allowed_roles:
-                  - INTERN
-                  - BACKEND
-                  - ADMIN
+                document_id: DOC-101
+                title: Kubernetes Runbook
+                access_role: devops
                 tenant_id: nexora
                 ---
-                # Onboarding Guide
-                Welcome to Nexora.
+                # Kubernetes Runbook
+                Cluster operations guide.
                 """;
 
-        MarkdownFrontmatterParser.ParsedFrontmatter parsedInternal = parser.parse(internal).orElseThrow();
-        assertEquals(Role.INTERN, parsedInternal.effectiveRole());
-        assertEquals("DOC-001", parsedInternal.externalDocumentId());
-        assertEquals("Onboarding Guide", parsedInternal.title());
-        assertEquals("INTERNAL", parsedInternal.classification());
-        assertEquals("nexora", parsedInternal.tenantId());
-        assertEquals(List.of("INTERN", "BACKEND", "ADMIN"), parsedInternal.allowedRoles());
-        assertTrue(parsedInternal.bodyMarkdown().startsWith("# Onboarding Guide"));
-        assertFalse(parsedInternal.bodyMarkdown().contains("classification:"));
-
-        String confidential = """
-                ---
-                classification: CONFIDENTIAL
-                ---
-                # Order API
-                """;
-        assertEquals(Role.BACKEND, parser.parse(confidential).orElseThrow().effectiveRole());
-
-        String restricted = """
-                ---
-                classification: RESTRICTED
-                ---
-                # Production Keys
-                """;
-        assertEquals(Role.ADMIN, parser.parse(restricted).orElseThrow().effectiveRole());
+        MarkdownFrontmatterParser.ParsedFrontmatter parsed = parser.parse(md).orElseThrow();
+        assertEquals("DEVOPS", parsed.accessRole());
+        assertEquals("DOC-101", parsed.externalDocumentId());
+        assertEquals("Kubernetes Runbook", parsed.title());
+        assertEquals("nexora", parsed.tenantId());
+        assertTrue(parsed.bodyMarkdown().startsWith("# Kubernetes Runbook"));
+        assertFalse(parsed.bodyMarkdown().contains("access_role:"));
+        verify(roleHierarchyService).requireActiveRole("devops");
     }
 
     @Test
-    void appliesLeastPrivilegeBetweenClassificationAndAllowedRoles() {
-        // DOC-029 pattern: RESTRICTED + [BACKEND, ADMIN] -> ADMIN (never weakens classification)
-        String doc029 = """
+    void setsAccessRoleToNullWhenAbsentFromFrontmatter() {
+        String md = """
                 ---
-                document_id: DOC-029
-                title: Secrets Management
-                classification: RESTRICTED
-                allowed_roles: [BACKEND, ADMIN]
+                title: General Overview
                 ---
-                # Secrets Management
+                # General Overview
                 """;
-        assertEquals(Role.ADMIN, parser.parse(doc029).orElseThrow().effectiveRole());
 
-        // Narrowing: INTERNAL + [BACKEND, ADMIN] -> BACKEND (allowed_roles narrows access)
-        String narrowed = """
+        MarkdownFrontmatterParser.ParsedFrontmatter parsed = parser.parse(md).orElseThrow();
+        assertNull(parsed.accessRole());
+        assertEquals("General Overview", parsed.title());
+        assertNull(parsed.externalDocumentId());
+        assertNull(parsed.tenantId());
+        verifyNoInteractions(roleHierarchyService);
+    }
+
+    @Test
+    void doesNotInterpretLegacyClassificationAsAccessRole() {
+        String md = """
                 ---
-                classification: INTERNAL
-                allowed_roles: [BACKEND, ADMIN]
+                title: Legacy Classified Doc
+                classification: RESTRICTED
                 ---
-                # Narrowed Internal Doc
+                # Legacy Doc
                 """;
-        assertEquals(Role.BACKEND, parser.parse(narrowed).orElseThrow().effectiveRole());
+
+        MarkdownFrontmatterParser.ParsedFrontmatter parsed = parser.parse(md).orElseThrow();
+        assertNull(parsed.accessRole());
+        assertEquals("Legacy Classified Doc", parsed.title());
+        verifyNoInteractions(roleHierarchyService);
+    }
+
+    @Test
+    void rejectsUnknownRoleWithBadRequest() {
+        when(roleHierarchyService.requireActiveRole("GHOST_ROLE"))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown role: GHOST_ROLE"));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> parser.parse("---\naccess_role: GHOST_ROLE\n---\n# Body\n")
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void rejectsInactiveRoleWithConflict() {
+        when(roleHierarchyService.requireActiveRole("DEPRECATED_ROLE"))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Role is inactive: DEPRECATED_ROLE"));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> parser.parse("---\naccess_role: DEPRECATED_ROLE\n---\n# Body\n")
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
+
+    @Test
+    void rejectsAllowedRolesWithBadRequest() {
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> parser.parse("---\naccess_role: BACKEND\nallowed_roles: [BACKEND, ADMIN]\n---\n# Body\n")
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason() != null && ex.getReason().contains("allowed_roles"));
+        verifyNoInteractions(roleHierarchyService);
     }
 
     @Test
     void stripsUtf8BomBeforeParsingFrontmatter() {
-        String withBom = "\uFEFF---\nclassification: INTERNAL\n---\n# BOM Doc\n";
+        RoleEntity internRole = RoleEntity.builder()
+                .id(1L)
+                .name("INTERN")
+                .displayName("Intern")
+                .active(true)
+                .isAdmin(false)
+                .build();
+        when(roleHierarchyService.requireActiveRole("INTERN")).thenReturn(internRole);
+
+        String withBom = "\uFEFF---\naccess_role: INTERN\n---\n# BOM Doc\n";
         MarkdownFrontmatterParser.ParsedFrontmatter parsed = parser.parse(withBom).orElseThrow();
-        assertEquals(Role.INTERN, parsed.effectiveRole());
+        assertEquals("INTERN", parsed.accessRole());
         assertEquals("# BOM Doc\n", parsed.bodyMarkdown());
     }
 
     @Test
-    void rejectsUnclosedMalformedMissingOrUnsupportedFrontmatterWithBadRequest() {
-        assertBadRequest("---\nclassification: INTERNAL\n# Missing closing delimiter");
+    void rejectsUnclosedMalformedEmptyOrInvalidAccessRoleFrontmatterWithBadRequest() {
+        assertBadRequest("---");
+        assertBadRequest("---\naccess_role: INTERN\n# Missing closing delimiter");
         assertBadRequest("---\n---\n# Empty frontmatter");
-        assertBadRequest("---\nclassification: [unclosed\n---\n# Broken YAML");
-        assertBadRequest("---\ntitle: Missing Classification\n---\n# Body");
-        assertBadRequest("---\nclassification: TOP_SECRET\n---\n# Body");
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: []\n---\n# Body");
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: [SUPERUSER]\n---\n# Body");
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void documentServiceUploadStripsFrontmatterAppliesLeastPrivilegeAndPreservesInlineMarkers() {
-        DocumentRepository documentRepository = mock(DocumentRepository.class);
-        UserRepository userRepository = mock(UserRepository.class);
-        VectorStore vectorStore = mock(VectorStore.class);
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-
-        DocumentService documentService = new DocumentService(
-                documentRepository,
-                userRepository,
-                new MarkdownRoleSplitter(),
-                parser,
-                vectorStore,
-                jdbcTemplate,
-                new ObjectMapper()
-        );
-
-        User adminUser = User.builder()
-                .id(1L)
-                .name("Admin")
-                .email("admin@nexora.dev")
-                .password("hash")
-                .role(Role.ADMIN)
-                .build();
-        when(userRepository.findByEmail("admin@nexora.dev")).thenReturn(Optional.of(adminUser));
-        when(documentRepository.findByContentHash(any())).thenReturn(Optional.empty());
-        when(documentRepository.findByFileName("secrets-management.md")).thenReturn(Optional.empty());
-        when(documentRepository.saveAndFlush(any(DocumentRecord.class))).thenAnswer(inv -> {
-            DocumentRecord record = inv.getArgument(0);
-            record.setId(UUID.randomUUID());
-            record.setCreatedAt(Instant.now());
-            return record;
-        });
-
-        String markdown = """
-                ---
-                document_id: DOC-029
-                title: Secrets Management
-                classification: CONFIDENTIAL
-                allowed_roles: [BACKEND, ADMIN]
-                tenant_id: nexora
-                ---
-                # Secrets Overview
-
-                Standard backend secrets policy.
-
-                <!-- role: ADMIN -->
-                ## Root KMS Key
-                Only admins can rotate the root KMS key.
-                """;
-
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "secrets-management.md",
-                "text/markdown",
-                markdown.getBytes(StandardCharsets.UTF_8)
-        );
-
-        // Even if caller form passes defaultRole=ADMIN, frontmatter resolves CONFIDENTIAL -> BACKEND
-        DocumentSummaryResponse response = documentService.upload(file, Role.ADMIN, "admin@nexora.dev");
-
-        assertEquals(Role.BACKEND, response.defaultRole());
-
-        ArgumentCaptor<List<Document>> chunksCaptor = ArgumentCaptor.forClass(List.class);
-        verify(vectorStore).add(chunksCaptor.capture());
-        List<Document> chunks = chunksCaptor.getValue();
-        assertEquals(2, chunks.size());
-
-        for (Document chunk : chunks) {
-            assertFalse(chunk.getText().contains("document_id:"), "Frontmatter must be stripped from embedded text");
-            assertFalse(chunk.getText().contains("classification:"), "Frontmatter must be stripped from embedded text");
-            assertEquals("DOC-029", chunk.getMetadata().get("externalDocumentId"));
-            assertEquals("Secrets Management", chunk.getMetadata().get("title"));
-            assertEquals("CONFIDENTIAL", chunk.getMetadata().get("classification"));
-            assertEquals("nexora", chunk.getMetadata().get("tenantId"));
-        }
-
-        assertEquals("BACKEND", chunks.get(0).getMetadata().get("role"));
-        assertEquals("ADMIN", chunks.get(1).getMetadata().get("role"));
-    }
-
-    @Test
-    void documentServiceUploadRejectsMalformedFrontmatterBeforePersisting() {
-        DocumentRepository documentRepository = mock(DocumentRepository.class);
-        UserRepository userRepository = mock(UserRepository.class);
-        VectorStore vectorStore = mock(VectorStore.class);
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-
-        DocumentService documentService = new DocumentService(
-                documentRepository,
-                userRepository,
-                new MarkdownRoleSplitter(),
-                parser,
-                vectorStore,
-                jdbcTemplate,
-                new ObjectMapper()
-        );
-
-        User adminUser = User.builder()
-                .id(1L)
-                .name("Admin")
-                .email("admin@nexora.dev")
-                .password("hash")
-                .role(Role.ADMIN)
-                .build();
-        when(userRepository.findByEmail("admin@nexora.dev")).thenReturn(Optional.of(adminUser));
-        when(documentRepository.findByContentHash(any())).thenReturn(Optional.empty());
-
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "broken.md",
-                "text/markdown",
-                "---\nclassification: INVALID_CLASS\n---\n# Broken\n".getBytes(StandardCharsets.UTF_8)
-        );
-
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
-                () -> documentService.upload(file, Role.INTERN, "admin@nexora.dev")
-        );
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verifyNoInteractions(vectorStore);
-        verify(documentRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    void rejectsNonHierarchicalAllowedRolesCombinations() {
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: [INTERN]\n---\n# Body\n");
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: [INTERN, ADMIN]\n---\n# Body\n");
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: [INTERN, BACKEND]\n---\n# Body\n");
-        assertBadRequest("---\nclassification: CONFIDENTIAL\nallowed_roles: [BACKEND]\n---\n# Body\n");
+        assertBadRequest("---\naccess_role: [unclosed\n---\n# Broken YAML");
+        assertBadRequest("---\n- item1\n- item2\n---\n# Non-map YAML");
+        assertBadRequest("---\naccess_role: \"\"\n---\n# Blank access_role");
+        assertBadRequest("---\naccess_role:\n---\n# Null access_role");
+        verifyNoInteractions(roleHierarchyService);
     }
 
     @Test
     void acceptsTrailingWhitespaceOnDelimitersWithLfAndCrlf() {
-        String lfWithSpaces = "---   \nclassification: INTERNAL\nallowed_roles: [INTERN, BACKEND, ADMIN]\n--- \t \n# LF Body\n";
+        RoleEntity backendRole = RoleEntity.builder()
+                .id(2L)
+                .name("BACKEND")
+                .displayName("Backend")
+                .active(true)
+                .isAdmin(false)
+                .build();
+        when(roleHierarchyService.requireActiveRole("BACKEND")).thenReturn(backendRole);
+
+        String lfWithSpaces = "---   \naccess_role: BACKEND\n--- \t \n# LF Body\n";
         MarkdownFrontmatterParser.ParsedFrontmatter parsedLf = parser.parse(lfWithSpaces).orElseThrow();
-        assertEquals(Role.INTERN, parsedLf.effectiveRole());
+        assertEquals("BACKEND", parsedLf.accessRole());
         assertEquals("# LF Body\n", parsedLf.bodyMarkdown());
 
-        String crlfWithSpaces = "---  \r\nclassification: CONFIDENTIAL\r\nallowed_roles: [BACKEND, ADMIN]\r\n...\t \r\n# CRLF Body\r\n";
+        String crlfWithSpaces = "---  \r\naccess_role: BACKEND\r\n...\t \r\n# CRLF Body\r\n";
         MarkdownFrontmatterParser.ParsedFrontmatter parsedCrlf = parser.parse(crlfWithSpaces).orElseThrow();
-        assertEquals(Role.BACKEND, parsedCrlf.effectiveRole());
+        assertEquals("BACKEND", parsedCrlf.accessRole());
         assertEquals("# CRLF Body\r\n", parsedCrlf.bodyMarkdown());
     }
 
     @Test
-    void rejectsNonStringScalarValuesForMetadataFields() {
-        assertBadRequest("---\nclassification: INTERNAL\ndocument_id: 12345\n---\n# Body\n");
-        assertBadRequest("---\nclassification: INTERNAL\ntitle: true\n---\n# Body\n");
-        assertBadRequest("---\nclassification: 42\n---\n# Body\n");
-        assertBadRequest("---\nclassification: INTERNAL\ntenant_id: 99\n---\n# Body\n");
-        assertBadRequest("---\nclassification: INTERNAL\nallowed_roles: [123]\n---\n# Body\n");
+    void rejectsNonStringScalarValuesForMetadataAndAccessRoleFields() {
+        assertBadRequest("---\ndocument_id: 12345\n---\n# Body\n");
+        assertBadRequest("---\ntitle: true\n---\n# Body\n");
+        assertBadRequest("---\naccess_role: 42\n---\n# Body\n");
+        assertBadRequest("---\ntenant_id: 99\n---\n# Body\n");
+        verifyNoInteractions(roleHierarchyService);
     }
 
     private void assertBadRequest(String rawMarkdown) {

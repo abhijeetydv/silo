@@ -3,7 +3,8 @@ package com.abhijeetydv.silobackend.service;
 import com.abhijeetydv.silobackend.dto.ChatResponse;
 import com.abhijeetydv.silobackend.dto.Citation;
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
@@ -92,6 +93,9 @@ class LiveThresholdOptimizationIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
     private ChatService chatService;
 
     @Autowired
@@ -125,7 +129,7 @@ class LiveThresholdOptimizationIntegrationTest {
                 .name("Live Threshold Admin")
                 .email(ADMIN_EMAIL)
                 .password("hash")
-                .role(Role.ADMIN)
+                .role(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
                 .build());
 
         System.out.printf(
@@ -336,17 +340,17 @@ class LiveThresholdOptimizationIntegrationTest {
 
     record RetrievalDataset(List<EvalDocument> documents, List<RetrievalCase> cases) {}
 
-    record EvalDocument(String fileName, Role defaultRole, String resourcePath) {}
+    record EvalDocument(String fileName, String defaultRole, String resourcePath) {}
 
-    record RetrievalCase(String id, String category, Role role, String question, boolean expectEmpty,
+    record RetrievalCase(String id, String category, String role, String question, boolean expectEmpty,
                          List<ChunkKey> expectedChunks, List<String> restrictedRoles) {}
 
-    record RobustnessCase(String id, String category, Role role, String question, boolean expectEmpty,
+    record RobustnessCase(String id, String category, String role, String question, boolean expectEmpty,
                           List<ChunkKey> expectedChunks) {}
 
     record AnswerDataset(List<EvalDocument> documents, List<AnswerCase> cases) {}
 
-    record AnswerCase(String id, String category, Role role, String question, List<String> requiredFacts,
+    record AnswerCase(String id, String category, String role, String question, List<String> requiredFacts,
                       boolean expectAbstention, List<SourceRef> expectedSources, List<String> forbiddenTerms,
                       boolean requiresContradictionAck) {}
 }

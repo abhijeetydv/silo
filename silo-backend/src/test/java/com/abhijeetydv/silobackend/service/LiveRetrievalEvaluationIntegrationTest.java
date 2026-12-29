@@ -1,7 +1,8 @@
 package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
@@ -67,6 +68,9 @@ class LiveRetrievalEvaluationIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
     private ChatService chatService;
 
     @Autowired
@@ -91,7 +95,7 @@ class LiveRetrievalEvaluationIntegrationTest {
                 .name("Live Retrieval Eval Admin")
                 .email(LIVE_EVAL_ADMIN_EMAIL)
                 .password("hash")
-                .role(Role.ADMIN)
+                .role(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
                 .build());
 
         System.out.printf(
@@ -171,7 +175,7 @@ class LiveRetrievalEvaluationIntegrationTest {
         System.out.println(RetrievalEvaluationMetrics.formatReport(summary));
 
         assertEquals(0, summary.totalUnauthorizedCount(),
-                "Role isolation invariant violated: unauthorized chunks were retrieved");
+                "String isolation invariant violated: unauthorized chunks were retrieved");
     }
 
     private EvalDataset loadDataset() throws IOException {
@@ -182,12 +186,12 @@ class LiveRetrievalEvaluationIntegrationTest {
 
     record EvalDataset(List<EvalDocument> documents, List<EvalCase> cases) {}
 
-    record EvalDocument(String fileName, Role defaultRole, String resourcePath) {}
+    record EvalDocument(String fileName, String defaultRole, String resourcePath) {}
 
     record EvalCase(
             String id,
             String category,
-            Role role,
+            String role,
             String question,
             boolean expectEmpty,
             List<ChunkKey> expectedChunks,

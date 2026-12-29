@@ -1,6 +1,5 @@
 package com.abhijeetydv.silobackend.security;
 
-import com.abhijeetydv.silobackend.model.Role;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,22 +13,22 @@ class JwtServiceTest {
 
     @Test
     void generatesAndParsesValidToken() {
-        String token = jwtService.generateToken("intern@silo.dev", Role.INTERN);
+        String token = jwtService.generateToken("intern@silo.dev", "INTERN");
 
         var parsed = jwtService.parseToken(token);
         assertTrue(parsed.isPresent());
         assertEquals("intern@silo.dev", parsed.get().email());
-        assertEquals(Role.INTERN, parsed.get().role());
+        assertEquals("INTERN", parsed.get().role());
     }
 
     @Test
     void rejectsTamperedOrExpiredTokens() {
-        String token = jwtService.generateToken("admin@silo.dev", Role.ADMIN);
+        String token = jwtService.generateToken("admin@silo.dev", "ADMIN");
         assertTrue(jwtService.parseToken(token + "tamper").isEmpty());
         assertTrue(jwtService.parseToken("not.a.jwt").isEmpty());
 
         JwtService expiredService = new JwtService(TEST_SECRET, -1_000L);
-        String expired = expiredService.generateToken("admin@silo.dev", Role.ADMIN);
+        String expired = expiredService.generateToken("admin@silo.dev", "ADMIN");
         assertTrue(jwtService.parseToken(expired).isEmpty());
     }
 }

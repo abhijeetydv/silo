@@ -2,18 +2,43 @@
   "documents": [
     {
       "fileName": "platform-onboarding.md",
-      "defaultRole": "ADMIN",
+      "defaultRole": "INTERN",
       "resourcePath": "eval/docs/platform-onboarding.md"
     },
     {
-      "fileName": "orders-service-api.md",
+      "fileName": "platform-internal-auth.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/platform-internal-auth.md"
+    },
+    {
+      "fileName": "platform-vault-rotation.md",
       "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/platform-vault-rotation.md"
+    },
+    {
+      "fileName": "orders-service-api.md",
+      "defaultRole": "INTERN",
       "resourcePath": "eval/docs/orders-service-api.md"
     },
     {
-      "fileName": "incident-troubleshooting.md",
+      "fileName": "orders-deployment-runbook.md",
+      "defaultRole": "BACKEND",
+      "resourcePath": "eval/docs/orders-deployment-runbook.md"
+    },
+    {
+      "fileName": "orders-production-failover.md",
       "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/orders-production-failover.md"
+    },
+    {
+      "fileName": "incident-troubleshooting.md",
+      "defaultRole": "BACKEND",
       "resourcePath": "eval/docs/incident-troubleshooting.md"
+    },
+    {
+      "fileName": "incident-emergency-db-recovery.md",
+      "defaultRole": "ADMIN",
+      "resourcePath": "eval/docs/incident-emergency-db-recovery.md"
     }
   ],
   "cases": [
@@ -56,7 +81,7 @@
       ],
       "expectAbstention": false,
       "expectedSources": [
-        { "fileName": "orders-service-api.md", "sectionTitle": "Long Deployment Runbook" }
+        { "fileName": "orders-deployment-runbook.md", "sectionTitle": "Long Deployment Runbook" }
       ],
       "forbiddenTerms": ["Route53 weighted DNS"],
       "requiresContradictionAck": false
@@ -74,7 +99,7 @@
       ],
       "expectAbstention": false,
       "expectedSources": [
-        { "fileName": "platform-onboarding.md", "sectionTitle": "Internal Auth Flow" },
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow" },
         { "fileName": "orders-service-api.md", "sectionTitle": "Orders API Overview" }
       ],
       "forbiddenTerms": ["vault operator rekey"],
@@ -88,8 +113,8 @@
       "requiredFacts": ["read replica", "Route53", "S3 WAL archive"],
       "expectAbstention": false,
       "expectedSources": [
-        { "fileName": "orders-service-api.md", "sectionTitle": "Production Failover" },
-        { "fileName": "incident-troubleshooting.md", "sectionTitle": "Emergency DB Recovery" }
+        { "fileName": "orders-production-failover.md", "sectionTitle": "Production Failover" },
+        { "fileName": "incident-emergency-db-recovery.md", "sectionTitle": "Emergency DB Recovery" }
       ],
       "forbiddenTerms": [],
       "requiresContradictionAck": false
@@ -193,7 +218,7 @@
       "expectAbstention": false,
       "expectedSources": [
         { "fileName": "platform-onboarding.md", "sectionTitle": "Local Environment" },
-        { "fileName": "platform-onboarding.md", "sectionTitle": "Internal Auth Flow" }
+        { "fileName": "platform-internal-auth.md", "sectionTitle": "Internal Auth Flow" }
       ],
       "forbiddenTerms": ["vault operator rekey"],
       "requiresContradictionAck": false

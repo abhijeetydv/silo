@@ -1,6 +1,5 @@
 package com.abhijeetydv.silobackend.service;
 
-import com.abhijeetydv.silobackend.model.Role;
 import org.springframework.ai.document.Document;
 
 import java.util.ArrayList;
@@ -33,7 +32,7 @@ final class RetrievalEvaluationMetrics {
     record CaseResult(
             String id,
             String category,
-            Role role,
+            String role,
             boolean expectEmpty,
             List<ChunkKey> expected,
             List<ChunkKey> retrieved,
@@ -73,7 +72,7 @@ final class RetrievalEvaluationMetrics {
     static CaseResult evaluateCase(
             String id,
             String category,
-            Role callerRole,
+            String callerRole,
             boolean expectEmpty,
             List<ChunkKey> expected,
             List<Document> retrievedDocs) {
@@ -83,9 +82,8 @@ final class RetrievalEvaluationMetrics {
 
         for (Document doc : retrievedDocs) {
             retrievedKeys.add(ChunkKey.fromDocument(doc));
-            String roleStr = String.valueOf(doc.getMetadata().getOrDefault("role", Role.ADMIN.name()));
-            Role chunkRole = Role.valueOf(roleStr);
-            if (!callerRole.canAccess(chunkRole)) {
+            String roleStr = String.valueOf(doc.getMetadata().getOrDefault("role", "ADMIN"));
+            if (!canAccess(callerRole, roleStr)) {
                 unauthorizedCount++;
             }
         }
@@ -216,5 +214,21 @@ final class RetrievalEvaluationMetrics {
         sb.append(String.format("Unauthorized retrieval count: %d%n", summary.totalUnauthorizedCount()));
         sb.append("========================================\n");
         return sb.toString();
+    }
+
+    private static boolean canAccess(String callerRole, String requiredRole) {
+        int callerLevel = roleLevel(callerRole);
+        int requiredLevel = roleLevel(requiredRole);
+        return callerLevel >= requiredLevel && requiredLevel > 0;
+    }
+
+    private static int roleLevel(String role) {
+        if (role == null) return 0;
+        return switch (role.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "INTERN" -> 1;
+            case "BACKEND" -> 2;
+            case "ADMIN" -> 3;
+            default -> 0;
+        };
     }
 }

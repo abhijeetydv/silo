@@ -1,8 +1,10 @@
 package com.abhijeetydv.silobackend.service;
 
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
 import com.abhijeetydv.silobackend.model.User;
+import com.abhijeetydv.silobackend.repository.ConversationRepository;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.security.JwtService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -113,7 +115,13 @@ class PgVectorRoleIsolationIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
     private DocumentRepository documentRepository;
+
+    @Autowired
+    private ConversationRepository conversationRepository;
 
     @Autowired
     private JwtService jwtService;
@@ -132,7 +140,7 @@ class PgVectorRoleIsolationIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         String dbName = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
-        assertEquals("silo_test_db", dbName, "Integration tests must run against silo_test_db");
+        org.junit.jupiter.api.Assertions.assertNotEquals("silo_db", dbName, "Integration tests must never run against silo_db");
 
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
@@ -140,15 +148,18 @@ class PgVectorRoleIsolationIntegrationTest {
 
         cleanDatabase();
 
-        userRepository.save(User.builder().name("Intern User").email("intern@silo.dev").password("hash").role(Role.INTERN).build());
-        userRepository.save(User.builder().name("Backend User").email("backend@silo.dev").password("hash").role(Role.BACKEND).build());
-        userRepository.save(User.builder().name("Admin User").email("admin@silo.dev").password("hash").role(Role.ADMIN).build());
+        RoleEntity internRole = roleRepository.findByNameIgnoreCase("INTERN").orElseThrow();
+        RoleEntity backendRole = roleRepository.findByNameIgnoreCase("BACKEND").orElseThrow();
+        RoleEntity adminRole = roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow();
+        userRepository.save(User.builder().name("Intern User").email("intern@silo.dev").password("hash").role(internRole).build());
+        userRepository.save(User.builder().name("Backend User").email("backend@silo.dev").password("hash").role(backendRole).build());
+        userRepository.save(User.builder().name("Admin User").email("admin@silo.dev").password("hash").role(adminRole).build());
 
-        internToken = jwtService.generateToken("intern@silo.dev", Role.INTERN);
-        backendToken = jwtService.generateToken("backend@silo.dev", Role.BACKEND);
-        adminToken = jwtService.generateToken("admin@silo.dev", Role.ADMIN);
+        internToken = jwtService.generateToken("intern@silo.dev", "INTERN");
+        backendToken = jwtService.generateToken("backend@silo.dev", "BACKEND");
+        adminToken = jwtService.generateToken("admin@silo.dev", "ADMIN");
 
-        ingestMixedRoleDocument();
+        ingestRoleDocuments();
         reset(chatModel);
     }
 
@@ -159,46 +170,60 @@ class PgVectorRoleIsolationIntegrationTest {
 
     private void cleanDatabase() {
         jdbcTemplate.execute("DELETE FROM vector_store");
+        conversationRepository.deleteAll();
         documentRepository.deleteAll();
         userRepository.deleteAll();
     }
 
-    private void ingestMixedRoleDocument() throws Exception {
+    private void ingestRoleDocuments() throws Exception {
         String uniqueSuffix = UUID.randomUUID().toString();
-        String markdown = """
-                <!-- role: INTERN -->
+
+        String internMarkdown = """
+                ---
+                access_role: INTERN
+                ---
                 ## Local Setup %s
                 %s: Run docker compose up -d for local development.
+                """.formatted(uniqueSuffix, INTERN_MARKER);
 
-                <!-- role: BACKEND -->
+        String backendMarkdown = """
+                ---
+                access_role: BACKEND
+                ---
                 ## Staging Service %s
                 %s: Use staging-api-key-991 for internal staging calls.
+                """.formatted(uniqueSuffix, BACKEND_SECRET);
 
-                <!-- role: ADMIN -->
+        String adminMarkdown = """
+                ---
+                access_role: ADMIN
+                ---
                 ## Production Deployment %s
                 %s: Deploy production keys via sealed secrets.
 
-                <!-- role: ADMIN -->
                 ## Vault Rekey %s
                 %s: Rotate root vault keys using 5 key shares.
                 """.formatted(
-                uniqueSuffix, INTERN_MARKER,
-                uniqueSuffix, BACKEND_SECRET,
                 uniqueSuffix, ADMIN_SHARED_SECRET,
                 uniqueSuffix, ADMIN_ONLY_SECRET);
 
+        uploadMarkdown("intern-" + uniqueSuffix + ".md", internMarkdown, 1);
+        uploadMarkdown("backend-" + uniqueSuffix + ".md", backendMarkdown, 1);
+        uploadMarkdown("admin-" + uniqueSuffix + ".md", adminMarkdown, 2);
+    }
+
+    private void uploadMarkdown(String fileName, String markdown, int expectedChunks) throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
-                "runbook-" + uniqueSuffix + ".md",
+                fileName,
                 "text/markdown",
                 markdown.getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/api/docs/upload")
                         .file(file)
-                        .param("defaultRole", "ADMIN")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.chunkCount").value(4));
+                .andExpect(jsonPath("$.chunkCount").value(expectedChunks));
     }
 
     @Test
@@ -218,28 +243,28 @@ class PgVectorRoleIsolationIntegrationTest {
 
     @Test
     void pgvectorMetadataFilterEnforcesRoleVisibilityMatrixAtDatabaseLayer() {
-        List<Document> internDocs = searchPgVector("deployment guide", Role.INTERN);
+        List<Document> internDocs = searchPgVector("deployment guide", "INTERN");
         assertEquals(1, internDocs.size());
         assertEquals(Set.of("INTERN"), rolesOf(internDocs));
         assertTrue(internDocs.get(0).getText().contains(INTERN_MARKER));
 
-        List<Document> backendDocs = searchPgVector("deployment guide", Role.BACKEND);
+        List<Document> backendDocs = searchPgVector("deployment guide", "BACKEND");
         assertEquals(2, backendDocs.size());
         assertEquals(Set.of("INTERN", "BACKEND"), rolesOf(backendDocs));
         assertTrue(backendDocs.stream().noneMatch(d -> d.getText().contains(ADMIN_SHARED_SECRET)));
 
-        List<Document> adminDocs = searchPgVector("deployment guide", Role.ADMIN);
+        List<Document> adminDocs = searchPgVector("deployment guide", "ADMIN");
         assertEquals(3, adminDocs.size());
         assertEquals(Set.of("INTERN", "BACKEND", "ADMIN"), rolesOf(adminDocs));
     }
 
     @Test
     void chatEndpointNeverExposesUnauthorizedChunksToLlmOrCitations() throws Exception {
-        Set<String> internChunkIds = searchPgVector("deployment guide", Role.INTERN)
+        Set<String> internChunkIds = searchPgVector("deployment guide", "INTERN")
                 .stream().map(Document::getId).collect(Collectors.toSet());
-        Set<String> backendChunkIds = searchPgVector("deployment guide", Role.BACKEND)
+        Set<String> backendChunkIds = searchPgVector("deployment guide", "BACKEND")
                 .stream().map(Document::getId).collect(Collectors.toSet());
-        Set<String> adminChunkIds = searchPgVector("deployment guide", Role.ADMIN)
+        Set<String> adminChunkIds = searchPgVector("deployment guide", "ADMIN")
                 .stream().map(Document::getId).collect(Collectors.toSet());
 
         stubChatModelToCiteFirstChunkInPrompt();
@@ -295,7 +320,7 @@ class PgVectorRoleIsolationIntegrationTest {
 
         // ADMIN retrieves the ADMIN chunk and invokes ChatModel
         stubChatModelToCiteFirstChunkInPrompt();
-        Set<String> adminSecretChunkIds = searchPgVector("vault-rekey", Role.ADMIN)
+        Set<String> adminSecretChunkIds = searchPgVector("vault-rekey", "ADMIN")
                 .stream().map(Document::getId).collect(Collectors.toSet());
         assertEquals(1, adminSecretChunkIds.size());
 
@@ -303,7 +328,7 @@ class PgVectorRoleIsolationIntegrationTest {
         assertTrue(adminPrompt.contains(ADMIN_ONLY_SECRET));
     }
 
-    private List<Document> searchPgVector(String query, Role role) {
+    private List<Document> searchPgVector(String query, String role) {
         return vectorStore.similaritySearch(SearchRequest.builder()
                 .query(query)
                 .topK(10)

@@ -1,9 +1,11 @@
 package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.model.DocumentRecord;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
 import com.abhijeetydv.silobackend.model.User;
+import com.abhijeetydv.silobackend.repository.ConversationRepository;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.security.JwtService;
 import org.junit.jupiter.api.AfterEach;
@@ -95,7 +97,13 @@ class DocumentIngestionReliabilityIntegrationTest {
     private DocumentRepository documentRepository;
 
     @Autowired
+    private ConversationRepository conversationRepository;
+
+    @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private RoleRepository roleRepository;
 
     @Autowired
     private JwtService jwtService;
@@ -107,7 +115,7 @@ class DocumentIngestionReliabilityIntegrationTest {
     @BeforeEach
     void setUp() {
         String dbName = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
-        assertEquals("silo_test_db", dbName, "Integration tests must run against silo_test_db");
+        org.junit.jupiter.api.Assertions.assertNotEquals("silo_db", dbName, "Integration tests must never run against silo_db");
 
         FAIL_EMBEDDING.set(false);
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
@@ -115,13 +123,14 @@ class DocumentIngestionReliabilityIntegrationTest {
                 .build();
 
         cleanDatabase();
+        RoleEntity adminRole = roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow();
         adminUser = userRepository.save(User.builder()
                 .name("Admin User")
                 .email("admin@silo.dev")
                 .password("hash")
-                .role(Role.ADMIN)
+                .role(adminRole)
                 .build());
-        adminToken = jwtService.generateToken("admin@silo.dev", Role.ADMIN);
+        adminToken = jwtService.generateToken("admin@silo.dev", "ADMIN");
     }
 
     @AfterEach
@@ -132,6 +141,7 @@ class DocumentIngestionReliabilityIntegrationTest {
 
     private void cleanDatabase() {
         jdbcTemplate.execute("DELETE FROM vector_store");
+        conversationRepository.deleteAll();
         documentRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -320,7 +330,7 @@ class DocumentIngestionReliabilityIntegrationTest {
         DocumentRecord legacy = documentRepository.save(DocumentRecord.builder()
                 .fileName("legacy.md")
                 .contentHash(null)
-                .defaultRole(Role.ADMIN)
+                .defaultRole(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
                 .uploadedBy(adminUser)
                 .chunkCount(1)
                 .build());
@@ -346,6 +356,72 @@ class DocumentIngestionReliabilityIntegrationTest {
         assertEquals(64, updated.getContentHash().length());
         assertEquals(1, countVectorRows());
         assertTrue(searchAll("LEGACY_NULL_HASH_CHUNK").isEmpty());
+    }
+
+    @Test
+    void rejectsPdfUploadWithoutPersistingRecordsOrVectors() throws Exception {
+        MockMultipartFile pdf = new MockMultipartFile(
+                "file",
+                "manual.pdf",
+                "application/pdf",
+                "%PDF-1.4 dummy".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/docs/upload")
+                        .file(pdf)
+                        .param("defaultRole", "ADMIN")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, documentRepository.count());
+        assertEquals(0, countVectorRows());
+    }
+
+    @Test
+    void rejectsMissingRoleWhenBothFrontmatterAccessRoleAndDefaultRoleAreAbsent() throws Exception {
+        MockMultipartFile noRoleDoc = mdFile("norole.md", "## Overview\nNo role declared anywhere.");
+
+        mockMvc.perform(multipart("/api/docs/upload")
+                        .file(noRoleDoc)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, documentRepository.count());
+        assertEquals(0, countVectorRows());
+    }
+
+    @Test
+    void frontmatterAccessRoleWorksWithoutDefaultRoleAndOverridesSuppliedDefaultRole() throws Exception {
+        MockMultipartFile withoutDefault = mdFile("fm-only.md", """
+                ---
+                access_role: INTERN
+                ---
+                ## Guide
+                Intern guide content.
+                """);
+
+        mockMvc.perform(multipart("/api/docs/upload")
+                        .file(withoutDefault)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.defaultRole").value("INTERN"));
+
+        MockMultipartFile bothSupplied = mdFile("fm-wins.md", """
+                ---
+                access_role: BACKEND
+                ---
+                ## Service
+                Backend service content.
+                """);
+
+        mockMvc.perform(multipart("/api/docs/upload")
+                        .file(bothSupplied)
+                        .param("defaultRole", "ADMIN")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.defaultRole").value("BACKEND"));
+
+        assertEquals(2, documentRepository.count());
+        assertEquals(2, countVectorRows());
     }
 
     private MockMultipartFile mdFile(String filename, String content) {

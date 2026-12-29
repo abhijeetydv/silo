@@ -2,7 +2,8 @@ package com.abhijeetydv.silobackend.service;
 
 import com.abhijeetydv.silobackend.dto.DocumentSummaryResponse;
 import com.abhijeetydv.silobackend.model.DocumentRecord;
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
 import com.abhijeetydv.silobackend.model.User;
 import com.abhijeetydv.silobackend.repository.DocumentRepository;
 import com.abhijeetydv.silobackend.repository.UserRepository;
@@ -67,6 +68,9 @@ class NexoraCorpusIngestionRunnerTest {
     private DocumentService documentService;
 
     @Autowired
+    private RoleHierarchyService roleHierarchyService;
+
+    @Autowired
     private MarkdownFrontmatterParser markdownFrontmatterParser;
 
     @Autowired
@@ -74,6 +78,9 @@ class NexoraCorpusIngestionRunnerTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private RoleRepository roleRepository;
 
     @Autowired
     private ChatService chatService;
@@ -97,7 +104,7 @@ class NexoraCorpusIngestionRunnerTest {
                     .name("Nexora Ingestion Admin")
                     .email(INGEST_ADMIN_EMAIL)
                     .password("not-for-login")
-                    .role(Role.ADMIN)
+                    .role(roleRepository.findByNameIgnoreCase("ADMIN").orElseThrow())
                     .build());
         }
 
@@ -119,10 +126,10 @@ class NexoraCorpusIngestionRunnerTest {
 
             MarkdownFrontmatterParser.ParsedFrontmatter parsed = markdownFrontmatterParser.parse(rawMarkdown)
                     .orElseThrow(() -> new IllegalArgumentException("Missing YAML frontmatter in " + relativePath));
-            if (parsed.externalDocumentId() == null || parsed.allowedRoles().isEmpty()) {
+            if (parsed.externalDocumentId() == null || parsed.accessRole() == null) {
                 throw new IllegalArgumentException("Incomplete YAML frontmatter in " + relativePath);
             }
-            Role mappedRole = parsed.effectiveRole();
+            String mappedRole = parsed.accessRole();
             byte[] strippedBytes = (parsed.bodyMarkdown().trim() + "\n").getBytes(StandardCharsets.UTF_8);
             String contentHash = sha256Hex(strippedBytes);
 
@@ -133,7 +140,7 @@ class NexoraCorpusIngestionRunnerTest {
 
             if (existingByHash.isPresent()
                     && existingByHash.get().getFileName().equals(baseName)
-                    && existingByHash.get().getDefaultRole() == mappedRole) {
+                    && existingByHash.get().getDefaultRole().getName().equals(mappedRole)) {
                 documentId = existingByHash.get().getId();
                 chunkCount = existingByHash.get().getChunkCount();
                 status = "SKIPPED_EXISTING";
@@ -150,8 +157,8 @@ class NexoraCorpusIngestionRunnerTest {
             manifest.add(new ManifestEntry(
                     parsed.externalDocumentId(),
                     relativePath,
-                    parsed.classification(),
-                    parsed.allowedRoles(),
+                    parsed.accessRole(),
+                    List.of(parsed.accessRole()),
                     mappedRole,
                     baseName,
                     documentId,
@@ -184,39 +191,39 @@ class NexoraCorpusIngestionRunnerTest {
 
         // 6. Verify real pgvector role isolation including DOC-029 (secrets-management.md -> ADMIN)
         List<Document> internSecretSearch = chatService.retrieveAuthorizedChunks(
-                "How are secrets and KMS keys managed in Nexora?", Role.INTERN);
-        assertTrue(internSecretSearch.stream().noneMatch(d -> isRoleOrHigher(d, Role.BACKEND)),
+                "How are secrets and KMS keys managed in Nexora?", "INTERN");
+        assertTrue(internSecretSearch.stream().noneMatch(d -> isRoleOrHigher(d, "BACKEND")),
                 "INTERN must never retrieve BACKEND or ADMIN chunks");
         assertTrue(internSecretSearch.stream().noneMatch(d -> "secrets-management.md".equals(d.getMetadata().get("fileName"))),
                 "INTERN must never retrieve DOC-029");
 
         List<Document> backendSecretSearch = chatService.retrieveAuthorizedChunks(
-                "How are secrets and KMS keys managed in Nexora?", Role.BACKEND);
-        assertTrue(backendSecretSearch.stream().noneMatch(d -> isRoleOrHigher(d, Role.ADMIN)),
+                "How are secrets and KMS keys managed in Nexora?", "BACKEND");
+        assertTrue(backendSecretSearch.stream().noneMatch(d -> isRoleOrHigher(d, "ADMIN")),
                 "BACKEND must never retrieve ADMIN chunks");
         assertTrue(backendSecretSearch.stream().noneMatch(d -> "secrets-management.md".equals(d.getMetadata().get("fileName"))),
                 "BACKEND must never retrieve DOC-029");
 
         List<Document> adminSecretSearch = chatService.retrieveAuthorizedChunks(
-                "How are secrets and KMS keys managed in Nexora?", Role.ADMIN);
+                "How are secrets and KMS keys managed in Nexora?", "ADMIN");
         assertTrue(adminSecretSearch.stream().anyMatch(d -> "secrets-management.md".equals(d.getMetadata().get("fileName"))),
                 "ADMIN must be able to retrieve DOC-029 (secrets-management.md)");
 
-        long internDocs = manifest.stream().filter(m -> m.assignedSiloRole() == Role.INTERN).count();
-        long backendDocs = manifest.stream().filter(m -> m.assignedSiloRole() == Role.BACKEND).count();
-        long adminDocs = manifest.stream().filter(m -> m.assignedSiloRole() == Role.ADMIN).count();
+        long internDocs = manifest.stream().filter(m -> m.assignedSiloRole() == "INTERN").count();
+        long backendDocs = manifest.stream().filter(m -> m.assignedSiloRole() == "BACKEND").count();
+        long adminDocs = manifest.stream().filter(m -> m.assignedSiloRole() == "ADMIN").count();
 
         System.out.printf(
                 "%n[NEXORA INGESTION COMPLETE] db=%s | docs=%d (INTERN=%d, BACKEND=%d, ADMIN=%d) | totalVectors=%d | manifest=%s%n",
                 dbName, manifest.size(), internDocs, backendDocs, adminDocs, totalVectors, MANIFEST_PATH.toAbsolutePath());
     }
 
-    private boolean isRoleOrHigher(Document doc, Role minRole) {
-        Role chunkRole = Role.valueOf(String.valueOf(doc.getMetadata().getOrDefault("role", "ADMIN")));
-        return chunkRole.canAccess(minRole);
+    private boolean isRoleOrHigher(Document doc, String minRole) {
+        String chunkRole = String.valueOf(doc.getMetadata().getOrDefault("role", "ADMIN"));
+        return roleHierarchyService.canAccess(chunkRole, minRole);
     }
 
-    private DocumentSummaryResponse uploadWithRateLimitRetry(MockMultipartFile mf, Role mappedRole)
+    private DocumentSummaryResponse uploadWithRateLimitRetry(MockMultipartFile mf, String mappedRole)
             throws InterruptedException {
         int maxAttempts = 4;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -249,7 +256,7 @@ class NexoraCorpusIngestionRunnerTest {
             String relativePath,
             String classification,
             List<String> allowedRoles,
-            Role assignedSiloRole,
+            String assignedSiloRole,
             String storedFileName,
             UUID documentId,
             int chunkCount,

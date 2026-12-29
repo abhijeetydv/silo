@@ -1,6 +1,11 @@
 package com.abhijeetydv.silobackend.controller;
 
-import com.abhijeetydv.silobackend.model.Role;
+import com.abhijeetydv.silobackend.model.RoleEntity;
+import com.abhijeetydv.silobackend.model.User;
+import com.abhijeetydv.silobackend.repository.ConversationRepository;
+import com.abhijeetydv.silobackend.repository.DocumentRepository;
+import com.abhijeetydv.silobackend.repository.RoleRepository;
+import com.abhijeetydv.silobackend.repository.UserRepository;
 import com.abhijeetydv.silobackend.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +46,18 @@ class ChatAndChunkControllerTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
+    private DocumentRepository documentRepository;
+
+    @Autowired
+    private ConversationRepository conversationRepository;
+
     @MockitoBean
     private VectorStore vectorStore;
 
@@ -55,10 +72,23 @@ class ChatAndChunkControllerTest {
                 .apply(springSecurity())
                 .build();
         jdbcTemplate.execute("DELETE FROM vector_store");
+        conversationRepository.deleteAll();
+        documentRepository.deleteAll();
+        userRepository.deleteAll();
+        ensureUser("intern@silo.dev", "INTERN");
+        ensureUser("backend@silo.dev", "BACKEND");
+        ensureUser("admin@silo.dev", "ADMIN");
 
-        internToken = jwtService.generateToken("intern@silo.dev", Role.INTERN);
-        backendToken = jwtService.generateToken("backend@silo.dev", Role.BACKEND);
-        adminToken = jwtService.generateToken("admin@silo.dev", Role.ADMIN);
+        internToken = jwtService.generateToken("intern@silo.dev", "INTERN");
+        backendToken = jwtService.generateToken("backend@silo.dev", "BACKEND");
+        adminToken = jwtService.generateToken("admin@silo.dev", "ADMIN");
+    }
+
+    private void ensureUser(String email, String roleName) {
+        if (userRepository.findByEmail(email).isEmpty()) {
+            RoleEntity role = roleRepository.findByNameIgnoreCase(roleName).orElseThrow();
+            userRepository.save(User.builder().email(email).password("hash").role(role).build());
+        }
     }
 
     @Test
