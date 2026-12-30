@@ -6,7 +6,7 @@ import {
   setStoredAuth,
   setUnauthorizedHandler,
 } from "./api/client";
-import AdminUsersPanel from "./components/AdminUsersPanel";
+import AdminPanel from "./components/AdminPanel";
 import AuthForm from "./components/AuthForm";
 import ChangePasswordForm from "./components/ChangePasswordForm";
 import ChatPanel from "./components/ChatPanel";
@@ -415,7 +415,7 @@ export default function App() {
           ) : tab === "docs" ? (
             <DocsPanel userRole={auth.role} />
           ) : (
-            <AdminUsersPanel currentUserEmail={auth.email} />
+            <AdminPanel currentUserEmail={auth.email} />
           )}
         </main>
       </div>

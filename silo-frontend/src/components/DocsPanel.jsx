@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
-import api from "../api/client";
-
-const ROLES = ["INTERN", "BACKEND", "ADMIN"];
+import { useCallback, useEffect, useState } from "react";
+import api, { extractApiError, fetchAdminRoles } from "../api/client";
 
 export default function DocsPanel({ userRole }) {
   const [docs, setDocs] = useState([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+
+  const [roles, setRoles] = useState([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesError, setRolesError] = useState("");
 
   const [file, setFile] = useState(null);
   const [defaultRole, setDefaultRole] = useState("");
@@ -35,9 +37,37 @@ export default function DocsPanel({ userRole }) {
     }
   }
 
+  const loadRoles = useCallback(async () => {
+    if (!isAdmin) return;
+    setRolesLoading(true);
+    setRolesError("");
+    try {
+      const data = await fetchAdminRoles();
+      const active = data.filter((r) => r.active);
+      setRoles(active);
+      setDefaultRole((prev) =>
+        prev && active.some((r) => r.name === prev) ? prev : ""
+      );
+    } catch (err) {
+      setRoles([]);
+      setRolesError(extractApiError(err, "Failed to load roles."));
+    } finally {
+      setRolesLoading(false);
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     loadDocs();
   }, []);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadRoles();
+    } else {
+      setRoles([]);
+      setRolesError("");
+    }
+  }, [isAdmin, loadRoles]);
 
   async function handleUpload(e) {
     e.preventDefault();
@@ -58,6 +88,7 @@ export default function DocsPanel({ userRole }) {
       });
       setStatus(`Uploaded ${data.fileName} (${data.chunkCount} chunks indexed).`);
       setFile(null);
+      setDefaultRole("");
       e.target.reset();
       await loadDocs();
     } catch (err) {
@@ -128,13 +159,21 @@ export default function DocsPanel({ userRole }) {
             <select
               id="doc-role-select"
               value={defaultRole}
-              disabled={uploading}
+              disabled={uploading || rolesLoading}
               onChange={(e) => setDefaultRole(e.target.value)}
             >
-              <option value="">Select fallback role (optional if access_role in frontmatter)</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  Fallback: {r}
+              <option value="">
+                {rolesLoading
+                  ? "Loading roles..."
+                  : rolesError
+                  ? "Roles unavailable (use frontmatter access_role)"
+                  : roles.length === 0
+                  ? "No active roles available (use frontmatter access_role)"
+                  : "Select fallback role (optional if access_role in frontmatter)"}
+              </option>
+              {roles.map((r) => (
+                <option key={r.id ?? r.name} value={r.name}>
+                  Fallback: {r.name}
                 </option>
               ))}
             </select>
@@ -142,6 +181,14 @@ export default function DocsPanel({ userRole }) {
               {uploading ? "Uploading & Indexing..." : "Upload & Index"}
             </button>
           </div>
+          {rolesError && (
+            <div className="error-banner docs-load-error" role="alert">
+              <span>{rolesError}</span>
+              <button type="button" className="ghost-btn" onClick={loadRoles}>
+                Retry Roles
+              </button>
+            </div>
+          )}
           {status && (
             <div className="success-banner" role="status">
               {status}

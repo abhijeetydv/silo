@@ -149,6 +149,36 @@ export async function fetchAdminRoles() {
   return data;
 }
 
+export async function createAdminRole({ name, displayName, isAdmin }) {
+  const { data } = await api.post("/api/admin/roles", { name, displayName, isAdmin });
+  return data;
+}
+
+export async function updateAdminRole(roleId, { displayName, active }) {
+  const { data } = await api.patch(`/api/admin/roles/${roleId}`, { displayName, active });
+  return data;
+}
+
+export async function deleteAdminRole(roleId) {
+  await api.delete(`/api/admin/roles/${roleId}`);
+}
+
+export async function fetchRoleHierarchyEdges() {
+  const { data } = await api.get("/api/admin/roles/edges");
+  return data;
+}
+
+export async function addRoleHierarchyEdge(parentRoleId, childRoleId) {
+  const { data } = await api.post("/api/admin/roles/edges", { parentRoleId, childRoleId });
+  return data;
+}
+
+export async function removeRoleHierarchyEdge(parentRoleId, childRoleId) {
+  await api.delete("/api/admin/roles/edges", {
+    params: { parentRoleId, childRoleId },
+  });
+}
+
 export async function streamChat(
   question,
   { conversationId = null, history = [], onToken, onDone, onError, signal } = {}
