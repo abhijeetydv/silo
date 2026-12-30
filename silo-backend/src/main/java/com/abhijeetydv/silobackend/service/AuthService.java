@@ -72,6 +72,12 @@ public class AuthService {
         User user = userRepository.findByEmailForUpdate(normalizedEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
 
+        if (user.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Protected showcase user password cannot be changed");
+        }
+
         if (!user.isActive()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User account is deactivated");
         }

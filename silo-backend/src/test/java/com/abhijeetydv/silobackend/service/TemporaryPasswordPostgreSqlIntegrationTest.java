@@ -68,7 +68,7 @@ class TemporaryPasswordPostgreSqlIntegrationTest {
     void verifiesFlywayV5AndSerializesConcurrentPasswordChangeAndAdminReset() throws Exception {
         Integer maxVersion = jdbcTemplate.queryForObject(
                 "SELECT max(version::int) FROM flyway_schema_history WHERE success = true", Integer.class);
-        assertEquals(5, maxVersion);
+        assertTrue(maxVersion != null && maxVersion >= 5);
 
         conversationRepository.deleteAll();
         documentRepository.deleteAll();

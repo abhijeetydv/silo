@@ -29,9 +29,7 @@ export default function DocsPanel({ userRole }) {
       const { data } = await api.get("/api/docs");
       setDocs(data);
     } catch (err) {
-      setLoadError(
-        err.response?.data?.message || err.response?.data?.error || "Failed to load documents."
-      );
+      setLoadError(extractApiError(err, "Failed to load documents."));
     } finally {
       setLoadingDocs(false);
     }
@@ -92,7 +90,7 @@ export default function DocsPanel({ userRole }) {
       e.target.reset();
       await loadDocs();
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data?.error || "Upload failed.");
+      setError(extractApiError(err, "Upload failed."));
     } finally {
       setUploading(false);
     }
@@ -110,9 +108,7 @@ export default function DocsPanel({ userRole }) {
       setStatus(`Deleted ${target.fileName}.`);
       await loadDocs();
     } catch (err) {
-      setError(
-        err.response?.data?.message || err.response?.data?.error || `Failed to delete ${target.fileName}.`
-      );
+      setError(extractApiError(err, `Failed to delete ${target.fileName}.`));
     } finally {
       setDeletingId(null);
     }
@@ -302,7 +298,16 @@ export default function DocsPanel({ userRole }) {
               <tbody>
                 {filteredDocs.map((d) => (
                   <tr key={d.id}>
-                    <td className="doc-filename">{d.fileName}</td>
+                    <td className="doc-filename">
+                      <div className="admin-actions-row">
+                        <span>{d.fileName}</span>
+                        {d.isImmutable && (
+                          <span className="status-badge protected">
+                            Protected
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td>
                       <span className={`role-badge role-${d.defaultRole.toLowerCase()}`}>
                         {d.defaultRole}
@@ -312,18 +317,22 @@ export default function DocsPanel({ userRole }) {
                     <td className="muted">{new Date(d.createdAt).toLocaleString()}</td>
                     {isAdmin && (
                       <td>
-                        <button
-                          type="button"
-                          className="danger-btn"
-                          disabled={deletingId === d.id}
-                          onClick={() => {
-                            setError("");
-                            setStatus("");
-                            setConfirmDeleteDoc(d);
-                          }}
-                        >
-                          {deletingId === d.id ? "Deleting..." : "Delete"}
-                        </button>
+                        {d.isImmutable ? (
+                          <span className="muted">Protected</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            disabled={deletingId === d.id}
+                            onClick={() => {
+                              setError("");
+                              setStatus("");
+                              setConfirmDeleteDoc(d);
+                            }}
+                          >
+                            {deletingId === d.id ? "Deleting..." : "Delete"}
+                          </button>
+                        )}
                       </td>
                     )}
                   </tr>

@@ -52,6 +52,10 @@ public class DocumentRecord {
     @Column(name = "chunk_count", nullable = false)
     private int chunkCount;
 
+    @Builder.Default
+    @Column(name = "is_immutable", nullable = false)
+    private boolean isImmutable = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -437,7 +437,14 @@ export default function AdminUsersPanel({ currentUserEmail }) {
               </div>
               <div>
                 <dt>Status</dt>
-                <dd>{detailUser.active ? "Active" : "Inactive"}</dd>
+                <dd>
+                  <div className="admin-actions-row">
+                    <span>{detailUser.active ? "Active" : "Inactive"}</span>
+                    {detailUser.isImmutable && (
+                      <span className="status-badge protected">Protected</span>
+                    )}
+                  </div>
+                </dd>
               </div>
               <div>
                 <dt>Password Reset Required</dt>
@@ -528,6 +535,11 @@ export default function AdminUsersPanel({ currentUserEmail }) {
                           >
                             {u.active ? "Active" : "Inactive"}
                           </span>
+                          {u.isImmutable && (
+                            <span className="status-badge protected">
+                              Protected
+                            </span>
+                          )}
                           {u.mustChangePassword && (
                             <span className="status-badge pending-reset">
                               Password Reset Required
@@ -536,7 +548,7 @@ export default function AdminUsersPanel({ currentUserEmail }) {
                         </div>
                       </td>
                       <td>
-                        {isAdminTarget || isSelf ? (
+                        {isAdminTarget || isSelf || u.isImmutable ? (
                           <span className="muted">Protected</span>
                         ) : (
                           <div className="admin-role-controls">
@@ -598,7 +610,7 @@ export default function AdminUsersPanel({ currentUserEmail }) {
                               ? "Loading..."
                               : "Details"}
                           </button>
-                          {!isSelf && (
+                          {!isSelf && !u.isImmutable && (
                             <>
                               <button
                                 type="button"

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import api from "../api/client";
+import api, { extractApiError } from "../api/client";
 import SiloLogo from "./SiloLogo";
 
 export default function AuthForm({ onAuthSuccess, initialMessage = "", onClearInitialMessage }) {
@@ -18,13 +18,10 @@ export default function AuthForm({ onAuthSuccess, initialMessage = "", onClearIn
       const { data } = await api.post("/api/auth/login", { email, password });
       onAuthSuccess(data);
     } catch (err) {
-      const serverMsg = err.response?.data?.message || err.response?.data?.error;
-      if (serverMsg) {
-        setError(serverMsg);
-      } else if (err.response?.status === 403) {
+      if (err.response?.status === 403 && !err.response?.data?.message && !err.response?.data?.error) {
         setError("Access denied. Your account may be deactivated or credentials expired.");
       } else {
-        setError("Authentication failed");
+        setError(extractApiError(err, "Authentication failed."));
       }
     } finally {
       setLoading(false);

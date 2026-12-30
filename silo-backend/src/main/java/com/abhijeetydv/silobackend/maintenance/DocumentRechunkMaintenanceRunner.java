@@ -36,7 +36,7 @@ import java.util.stream.Stream;
 @Component
 @ConditionalOnProperty(name = "silo.maintenance.rechunk.enabled", havingValue = "true")
 @RequiredArgsConstructor
-public class NexoraRechunkMaintenanceRunner implements CommandLineRunner {
+public class DocumentRechunkMaintenanceRunner implements CommandLineRunner {
 
     private static final long PACE_DELAY_MS = 6_000L;
     private static final long RATE_LIMIT_BACKOFF_MS = 65_000L;

@@ -10,14 +10,26 @@ public record DocumentSummaryResponse(
         String fileName,
         String defaultRole,
         int chunkCount,
+        boolean isImmutable,
         Instant createdAt
 ) {
+    public DocumentSummaryResponse(
+            UUID id,
+            String fileName,
+            String defaultRole,
+            int chunkCount,
+            Instant createdAt
+    ) {
+        this(id, fileName, defaultRole, chunkCount, false, createdAt);
+    }
+
     public static DocumentSummaryResponse from(DocumentRecord record) {
         return new DocumentSummaryResponse(
                 record.getId(),
                 record.getFileName(),
                 record.getDefaultRole().getName(),
                 record.getChunkCount(),
+                record.isImmutable(),
                 record.getCreatedAt()
         );
     }

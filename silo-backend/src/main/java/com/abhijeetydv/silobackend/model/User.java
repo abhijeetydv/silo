@@ -63,6 +63,10 @@ public class User {
     @Column(name = "temp_password_expires_at")
     private Instant tempPasswordExpiresAt;
 
+    @Builder.Default
+    @Column(name = "is_immutable", nullable = false)
+    private boolean isImmutable = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

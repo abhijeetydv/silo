@@ -46,6 +46,10 @@ public class RoleEntity {
     @Column(name = "is_admin", nullable = false)
     private boolean isAdmin = false;
 
+    @Builder.Default
+    @Column(name = "is_immutable", nullable = false)
+    private boolean isImmutable = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

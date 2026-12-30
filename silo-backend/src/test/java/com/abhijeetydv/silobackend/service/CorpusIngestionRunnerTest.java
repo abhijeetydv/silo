@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Opt-in persistent ingestion & verification runner for samples/nexora-company-docs into silo_test_db.
- * Run with: ./mvnw test -Dtest=NexoraCorpusIngestionRunnerTest -Dsilo.nexora.ingest=true
+ * Run with: ./mvnw test -Dtest=CorpusIngestionRunnerTest -Dsilo.nexora.ingest=true
  */
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=update",
@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "silo.nexora.ingest", matches = "true")
-class NexoraCorpusIngestionRunnerTest {
+class CorpusIngestionRunnerTest {
 
     private static final String INGEST_ADMIN_EMAIL = "nexora-ingest-admin@silo.dev";
     private static final Path CORPUS_ROOT = Path.of("..", "samples", "nexora-company-docs").normalize();

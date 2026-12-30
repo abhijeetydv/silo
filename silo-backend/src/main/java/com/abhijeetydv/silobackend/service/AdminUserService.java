@@ -101,8 +101,8 @@ public class AdminUserService {
 
     @Transactional
     public AdminUserCredentialResponse resetPassword(Long userId, String callerEmail) {
-        User target = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        User target = loadUserForUpdateOrThrow(userId);
+        ensureMutable(target);
 
         if (isSelf(target, callerEmail)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot reset their own password");
@@ -127,7 +127,8 @@ public class AdminUserService {
                     "Administrator roles cannot be assigned via user role update");
         }
 
-        User target = loadUserOrThrow(userId);
+        User target = loadUserForUpdateOrThrow(userId);
+        ensureMutable(target);
 
         if (isSelf(target, callerEmail)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot modify their own role");
@@ -149,7 +150,8 @@ public class AdminUserService {
             acquireAdminUserAdvisoryLock();
         }
 
-        User target = loadUserOrThrow(userId);
+        User target = loadUserForUpdateOrThrow(userId);
+        ensureMutable(target);
 
         if (!active && isSelf(target, callerEmail)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot deactivate their own account");
@@ -179,7 +181,8 @@ public class AdminUserService {
     public void deleteUser(Long userId, String callerEmail) {
         acquireAdminUserAdvisoryLock();
 
-        User target = loadUserOrThrow(userId);
+        User target = loadUserForUpdateOrThrow(userId);
+        ensureMutable(target);
 
         if (isSelf(target, callerEmail)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot delete their own account");
@@ -211,6 +214,19 @@ public class AdminUserService {
     private User loadUserOrThrow(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    private User loadUserForUpdateOrThrow(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    private void ensureMutable(User target) {
+        if (target.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Protected showcase user cannot be modified or deleted");
+        }
     }
 
     private boolean isSelf(User target, String callerEmail) {

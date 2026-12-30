@@ -101,6 +101,11 @@ public class DocumentService {
         }
 
         documentRepository.findByFileName(fileName).ifPresent(existing -> {
+            if (existing.isImmutable()) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Protected showcase document cannot be replaced");
+            }
             vectorStore.delete(new FilterExpressionBuilder()
                     .eq("documentId", existing.getId().toString())
                     .build());
@@ -181,6 +186,11 @@ public class DocumentService {
     public void deleteDocument(UUID documentId) {
         DocumentRecord record = documentRepository.findById(documentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        if (record.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Protected showcase document cannot be deleted");
+        }
 
         vectorStore.delete(new FilterExpressionBuilder()
                 .eq("documentId", documentId.toString())

@@ -177,6 +177,9 @@ public class RoleHierarchyService {
     public RoleResponse updateRole(Long roleId, UpdateRoleRequest request) {
         RoleEntity role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Role not found"));
+        if (role.isImmutable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Protected showcase role cannot be modified");
+        }
 
         if (request.displayName() != null) {
             String trimmed = request.displayName().trim();
@@ -202,6 +205,9 @@ public class RoleHierarchyService {
     public void deleteRole(Long roleId) {
         RoleEntity role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Role not found"));
+        if (role.isImmutable()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Protected showcase role cannot be deleted");
+        }
         ensureRoleSafeToDeactivateOrDelete(role, "delete");
         roleRepository.delete(role);
         invalidateCacheAfterCommit();
@@ -229,6 +235,12 @@ public class RoleHierarchyService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parent role not found"));
         RoleEntity child = roleRepository.findById(childRoleId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child role not found"));
+
+        if (parent.isImmutable() || child.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Hierarchy edges involving protected showcase roles cannot be modified");
+        }
 
         if (!parent.isActive() || !child.isActive()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Hierarchy edges cannot involve inactive roles");
@@ -263,8 +275,12 @@ public class RoleHierarchyService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent and child role IDs are required");
         }
         acquireHierarchyAdvisoryLock();
-        if (!roleHierarchyRepository.existsByIdParentRoleIdAndIdChildRoleId(parentRoleId, childRoleId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Role hierarchy edge not found");
+        RoleHierarchyEdge edge = roleHierarchyRepository.findById(new RoleHierarchyEdgeId(parentRoleId, childRoleId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Role hierarchy edge not found"));
+        if (edge.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Protected showcase hierarchy edge cannot be removed");
         }
         roleHierarchyRepository.deleteByIdParentRoleIdAndIdChildRoleId(parentRoleId, childRoleId);
         invalidateCacheAfterCommit();

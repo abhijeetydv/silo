@@ -137,6 +137,11 @@ export default function AdminRolesPanel() {
     [roles]
   );
 
+  const linkableRoles = useMemo(
+    () => activeRoles.filter((r) => !r.isImmutable),
+    [activeRoles]
+  );
+
   const { roleById, directChildrenById, directParentsById } = useMemo(
     () => buildHierarchyMaps(roles, edges),
     [roles, edges]
@@ -176,9 +181,13 @@ export default function AdminRolesPanel() {
     !selectedParent.isAdmin &&
     selectedChild.isAdmin;
 
+  const isProtectedRoleEdge =
+    Boolean(selectedParent?.isImmutable) || Boolean(selectedChild?.isImmutable);
+
   const canSubmitEdge =
     Boolean(parentRoleId) &&
     Boolean(childRoleId) &&
+    !isProtectedRoleEdge &&
     !isSameRoleEdge &&
     !isDuplicateEdge &&
     !isNonAdminToAdminEdge &&
@@ -222,6 +231,7 @@ export default function AdminRolesPanel() {
   }
 
   function startEditingRole(role) {
+    if (role.isImmutable) return;
     setError("");
     setStatus("");
     setEditingRoleId(role.id);
@@ -622,14 +632,16 @@ export default function AdminRolesPanel() {
                         ) : (
                           <div className="inline-edit-row">
                             <span>{r.displayName || r.name}</span>
-                            <button
-                              type="button"
-                              className="ghost-btn"
-                              disabled={isBusy}
-                              onClick={() => startEditingRole(r)}
-                            >
-                              Edit
-                            </button>
+                            {!r.isImmutable && (
+                              <button
+                                type="button"
+                                className="ghost-btn"
+                                disabled={isBusy}
+                                onClick={() => startEditingRole(r)}
+                              >
+                                Edit
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
@@ -643,48 +655,59 @@ export default function AdminRolesPanel() {
                         </span>
                       </td>
                       <td>
-                        <span
-                          className={`status-badge ${
-                            r.active ? "active" : "inactive"
-                          }`}
-                        >
-                          {r.active ? "Active" : "Inactive"}
-                        </span>
+                        <div className="admin-actions-row">
+                          <span
+                            className={`status-badge ${
+                              r.active ? "active" : "inactive"
+                            }`}
+                          >
+                            {r.active ? "Active" : "Inactive"}
+                          </span>
+                          {r.isImmutable && (
+                            <span className="status-badge protected">
+                              Protected
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td>
-                        <div className="admin-actions-row">
-                          <button
-                            type="button"
-                            className="ghost-btn"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setError("");
-                              setStatus("");
-                              setConfirmRoleAction({
-                                type: "toggle-status",
-                                role: r,
-                                nextActive: !r.active,
-                              });
-                            }}
-                          >
-                            {r.active ? "Deactivate" : "Reactivate"}
-                          </button>
-                          <button
-                            type="button"
-                            className="danger-btn"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setError("");
-                              setStatus("");
-                              setConfirmRoleAction({
-                                type: "delete",
-                                role: r,
-                              });
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
+                        {r.isImmutable ? (
+                          <span className="muted">Protected</span>
+                        ) : (
+                          <div className="admin-actions-row">
+                            <button
+                              type="button"
+                              className="ghost-btn"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setError("");
+                                setStatus("");
+                                setConfirmRoleAction({
+                                  type: "toggle-status",
+                                  role: r,
+                                  nextActive: !r.active,
+                                });
+                              }}
+                            >
+                              {r.active ? "Deactivate" : "Reactivate"}
+                            </button>
+                            <button
+                              type="button"
+                              className="danger-btn"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setError("");
+                                setStatus("");
+                                setConfirmRoleAction({
+                                  type: "delete",
+                                  role: r,
+                                });
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -726,12 +749,18 @@ export default function AdminRolesPanel() {
                       setError("");
                       setStatus("");
                     }}
-                    disabled={addingEdge || activeRoles.length < 2}
+                    disabled={addingEdge || linkableRoles.length < 2}
                   >
                     <option value="">Select role that gets access...</option>
                     {activeRoles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} {r.isAdmin ? "(ADMIN)" : ""}
+                      <option
+                        key={r.id}
+                        value={r.id}
+                        disabled={Boolean(r.isImmutable)}
+                      >
+                        {r.name}
+                        {r.isAdmin ? " (ADMIN)" : ""}
+                        {r.isImmutable ? " — protected showcase role" : ""}
                       </option>
                     ))}
                   </select>
@@ -745,7 +774,7 @@ export default function AdminRolesPanel() {
                       setError("");
                       setStatus("");
                     }}
-                    disabled={addingEdge || activeRoles.length < 2}
+                    disabled={addingEdge || linkableRoles.length < 2}
                   >
                     <option value="">Select target role...</option>
                     {activeRoles.map((r) => {
@@ -758,19 +787,26 @@ export default function AdminRolesPanel() {
                         Boolean(selectedParent) &&
                         !selectedParent.isAdmin &&
                         r.isAdmin;
+                      const isProtected = Boolean(r.isImmutable);
 
                       return (
                         <option
                           key={r.id}
                           value={r.id}
                           disabled={
-                            sameAsParent || alreadyLinked || invalidAuthorityEdge
+                            isProtected ||
+                            sameAsParent ||
+                            alreadyLinked ||
+                            invalidAuthorityEdge
                           }
                         >
                           {r.name}
                           {r.isAdmin ? " (ADMIN)" : ""}
-                          {alreadyLinked ? " — already connected" : ""}
-                          {invalidAuthorityEdge
+                          {isProtected ? " — protected showcase role" : ""}
+                          {!isProtected && alreadyLinked
+                            ? " — already connected"
+                            : ""}
+                          {!isProtected && invalidAuthorityEdge
                             ? " — standard role cannot access admin docs"
                             : ""}
                         </option>
@@ -781,18 +817,25 @@ export default function AdminRolesPanel() {
               </div>
               <div className="admin-create-actions">
                 <span className="muted mono-meta">
-                  {isSameRoleEdge && "Select two different roles."}
-                  {!isSameRoleEdge &&
+                  {isProtectedRoleEdge &&
+                    "Protected showcase roles cannot be linked in new rules."}
+                  {!isProtectedRoleEdge &&
+                    isSameRoleEdge &&
+                    "Select two different roles."}
+                  {!isProtectedRoleEdge &&
+                    !isSameRoleEdge &&
                     isDuplicateEdge &&
                     "This access rule already exists."}
-                  {!isSameRoleEdge &&
+                  {!isProtectedRoleEdge &&
+                    !isSameRoleEdge &&
                     !isDuplicateEdge &&
                     isNonAdminToAdminEdge &&
                     "A standard role cannot be granted access to an administrator role."}
-                  {!isSameRoleEdge &&
+                  {!isProtectedRoleEdge &&
+                    !isSameRoleEdge &&
                     !isDuplicateEdge &&
                     !isNonAdminToAdminEdge &&
-                    "Only active roles can be connected; circular rules are rejected by the server."}
+                    "Only active non-protected roles can be connected; protected showcase roles cannot be linked in new rules."}
                 </span>
                 <button
                   type="submit"
@@ -862,18 +905,24 @@ export default function AdminRolesPanel() {
                             {edge.childRoleName} docs)
                           </span>
                         </span>
-                        <button
-                          type="button"
-                          className="danger-btn"
-                          disabled={Boolean(removingEdgeKey)}
-                          onClick={() => {
-                            setError("");
-                            setStatus("");
-                            setConfirmRemoveEdge(edge);
-                          }}
-                        >
-                          Remove
-                        </button>
+                        {edge.isImmutable ? (
+                          <span className="status-badge protected">
+                            Protected
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            disabled={Boolean(removingEdgeKey)}
+                            onClick={() => {
+                              setError("");
+                              setStatus("");
+                              setConfirmRemoveEdge(edge);
+                            }}
+                          >
+                            Remove
+                          </button>
+                        )}
                       </li>
                     );
                   })}
@@ -930,6 +979,11 @@ export default function AdminRolesPanel() {
                         >
                           {r.active ? "Active" : "Inactive"}
                         </span>
+                        {r.isImmutable && (
+                          <span className="status-badge protected">
+                            Protected
+                          </span>
+                        )}
                       </div>
                       <div className="muted mono-meta">
                         {r.displayName || r.name}

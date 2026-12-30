@@ -1,6 +1,6 @@
 package com.abhijeetydv.silobackend.service;
 
-import com.abhijeetydv.silobackend.service.NexoraCorpusEvaluationIntegrationTest.TargetDatabaseGuardInitializer;
+import com.abhijeetydv.silobackend.service.CorpusEvaluationIntegrationTest.TargetDatabaseGuardInitializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Isolated unit tests for TargetDatabaseGuardInitializer without starting Spring Boot or connecting to PostgreSQL.
  */
-class NexoraDatabaseGuardTest {
+class DatabaseGuardTest {
 
     @Test
     void acceptsValidSiloTestDbUrl() {

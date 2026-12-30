@@ -27,7 +27,19 @@ export function setStoredAuth(auth) {
   }
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+function resolveApiBaseUrl() {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  if (import.meta.env.DEV) {
+    return "http://localhost:8080";
+  }
+  return "";
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
+const MISSING_API_URL_ERROR = "Backend API URL is not configured (VITE_API_URL).";
 
 function triggerUnauthorized() {
   if (!handlingUnauthorized) {
@@ -40,10 +52,13 @@ function triggerUnauthorized() {
 }
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_BASE_URL || undefined,
 });
 
 api.interceptors.request.use((config) => {
+  if (!API_BASE_URL) {
+    return Promise.reject(new Error(MISSING_API_URL_ERROR));
+  }
   const auth = getStoredAuth();
   if (auth?.token) {
     config.headers.Authorization = `Bearer ${auth.token}`;
@@ -73,9 +88,55 @@ api.interceptors.response.use(
   }
 );
 
+function isHtmlResponse(text) {
+  return /<(?:!doctype|html|head|body)\b/i.test(text);
+}
+
+function formatRateLimitMessage(retryAfterRaw, serverMessage) {
+  const seconds = Number.parseInt(String(retryAfterRaw || "").trim(), 10);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return `Too many requests. Please wait ${seconds}s and try again.`;
+  }
+  return serverMessage || "Too many requests. Please wait a moment and try again.";
+}
+
+function fallbackForStatus(status, retryAfter, fallback) {
+  if (status === 400) return "Invalid request.";
+  if (status === 403) return "Access denied.";
+  if (status === 409) return "Request conflicts with existing data.";
+  if (status === 429) return formatRateLimitMessage(retryAfter);
+  if (status === 502 || status === 503 || status === 504) {
+    return "Service is temporarily unavailable. Please try again in a moment.";
+  }
+  return fallback;
+}
+
 export function extractApiError(err, fallback = "Request failed.") {
-  const data = err?.response?.data;
-  if (typeof data === "string" && data.trim()) {
+  if (!err?.response) {
+    if (err?.message === MISSING_API_URL_ERROR) {
+      return MISSING_API_URL_ERROR;
+    }
+    if (err?.code === "ERR_NETWORK" || err?.message === "Network Error") {
+      return "Unable to reach the server. It may be starting up—please wait a moment and try again.";
+    }
+    if (typeof err?.message === "string" && err.message.trim()) {
+      return err.message.trim();
+    }
+    return fallback;
+  }
+
+  const status = err.response.status;
+  const retryAfter = err.response.headers?.["retry-after"];
+  const data = err.response.data;
+
+  if (status === 429) {
+    const serverMsg = data && typeof data === "object" && typeof data.message === "string"
+      ? data.message.trim()
+      : "";
+    return formatRateLimitMessage(retryAfter, serverMsg);
+  }
+
+  if (typeof data === "string" && data.trim() && !isHtmlResponse(data)) {
     return data.trim();
   }
   if (data && typeof data === "object") {
@@ -86,10 +147,7 @@ export function extractApiError(err, fallback = "Request failed.") {
       return data.error.trim();
     }
   }
-  if (typeof err?.message === "string" && err.message.trim()) {
-    return err.message.trim();
-  }
-  return fallback;
+  return fallbackForStatus(status, retryAfter, fallback);
 }
 
 export async function changePassword(currentPassword, newPassword) {
@@ -183,20 +241,31 @@ export async function streamChat(
   question,
   { conversationId = null, history = [], onToken, onDone, onError, signal } = {}
 ) {
+  if (!API_BASE_URL) {
+    throw new Error(MISSING_API_URL_ERROR);
+  }
   const auth = getStoredAuth();
   const payload = { question, history };
   if (conversationId) {
     payload.conversationId = conversationId;
   }
-  const response = await fetch(`${API_BASE_URL}/api/chat/stream`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-    signal,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/chat/stream`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw err;
+    }
+    throw new Error("Unable to reach the server. It may be starting up—please wait a moment and try again.");
+  }
 
   if (response.status === 401) {
     triggerUnauthorized();
@@ -204,16 +273,28 @@ export async function streamChat(
   }
 
   if (!response.ok || !response.body) {
-    let message = "Failed to query Silo.";
+    const retryAfter = response.headers.get("Retry-After");
+    let serverMessage = "";
     try {
-      const errBody = await response.json();
-      if (errBody?.message) {
-        message = errBody.message;
+      const text = await response.text();
+      if (text && !isHtmlResponse(text)) {
+        try {
+          const errBody = JSON.parse(text);
+          if (typeof errBody?.message === "string") {
+            serverMessage = errBody.message.trim();
+          }
+        } catch {
+          serverMessage = text.trim();
+        }
       }
     } catch {
-      // Keep fallback message.
+      // Ignore body read error and fall back by status.
     }
-    throw new Error(message);
+
+    if (response.status === 429) {
+      throw new Error(formatRateLimitMessage(retryAfter, serverMessage));
+    }
+    throw new Error(serverMessage || fallbackForStatus(response.status, retryAfter, "Failed to query Silo."));
   }
 
   const reader = response.body.getReader();

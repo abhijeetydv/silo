@@ -79,6 +79,11 @@ public class ConversationService {
         if (conversationId != null) {
             Conversation existing = conversationRepository.findByIdAndUserId(conversationId, user.getId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+            if (existing.isImmutable()) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Protected showcase conversation cannot be modified");
+            }
             return existing.getId();
         }
 
@@ -94,6 +99,11 @@ public class ConversationService {
         User user = requireUser(userEmail);
         Conversation conversation = conversationRepository.findByIdAndUserId(conversationId, user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+        if (conversation.isImmutable()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Protected showcase conversation cannot be modified");
+        }
 
         int nextSeq = conversation.getMessages().size();
         Instant now = Instant.now();

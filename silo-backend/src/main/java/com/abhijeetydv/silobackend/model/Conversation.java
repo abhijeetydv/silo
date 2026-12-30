@@ -47,6 +47,10 @@ public class Conversation {
     @Column(nullable = false, length = 120)
     private String title;
 
+    @Builder.Default
+    @Column(name = "is_immutable", nullable = false)
+    private boolean isImmutable = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

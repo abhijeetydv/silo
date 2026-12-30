@@ -1,0 +1,15 @@
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+target/
+.idea/
+.vscode/
+*.iml
+*.log
+hs_err_pid*
+surefire-reports/
+*.md
+.DS_Store
+mvnw.cmd

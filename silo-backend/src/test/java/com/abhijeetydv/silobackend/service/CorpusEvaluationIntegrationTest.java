@@ -35,17 +35,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Full 55-question + adversarial role-isolation evaluation against the persistent Nexora corpus in silo_test_db.
- * Run with: ./mvnw test -Dtest=NexoraCorpusEvaluationIntegrationTest -Dsilo.nexora.eval=true
+ * Run with: ./mvnw test -Dtest=CorpusEvaluationIntegrationTest -Dsilo.nexora.eval=true
  */
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.ai.vectorstore.pgvector.initialize-schema=false",
         "spring.datasource.url=${SPRING_TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/silo_test_db}"
 })
-@ContextConfiguration(initializers = NexoraCorpusEvaluationIntegrationTest.TargetDatabaseGuardInitializer.class)
+@ContextConfiguration(initializers = CorpusEvaluationIntegrationTest.TargetDatabaseGuardInitializer.class)
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "silo.nexora.eval", matches = "true")
-class NexoraCorpusEvaluationIntegrationTest {
+class CorpusEvaluationIntegrationTest {
 
     private static final int EXPECTED_DOCS = 43;
     private static final int EXPECTED_VECTORS = 896;

@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.UUID;
 
 public record ChatRequest(
-        @NotBlank String question,
+        @NotBlank
+        @Size(max = 2000, message = "Question must be at most 2000 characters")
+        String question,
         @Size(max = 6, message = "Conversation history must contain at most 6 messages")
         List<@Valid ChatMessage> history,
         UUID conversationId

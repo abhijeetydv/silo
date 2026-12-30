@@ -1,5 +1,6 @@
 package com.abhijeetydv.silobackend.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -37,4 +38,8 @@ public class RoleHierarchyEdge {
     @MapsId("childRoleId")
     @JoinColumn(name = "child_role_id", nullable = false)
     private RoleEntity childRole;
+
+    @Builder.Default
+    @Column(name = "is_immutable", nullable = false)
+    private boolean isImmutable = false;
 }

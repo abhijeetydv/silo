@@ -98,6 +98,7 @@ class AdminUserRoleManagementTest {
         });
 
         when(userRepository.findById(anyLong())).thenAnswer(inv -> Optional.ofNullable(usersById.get(inv.<Long>getArgument(0))));
+        when(userRepository.findByIdForUpdate(anyLong())).thenAnswer(inv -> Optional.ofNullable(usersById.get(inv.<Long>getArgument(0))));
         when(userRepository.findByEmail(anyString())).thenAnswer(inv -> {
             String email = inv.getArgument(0);
             return usersById.values().stream().filter(u -> u.getEmail().equalsIgnoreCase(email)).findFirst();
