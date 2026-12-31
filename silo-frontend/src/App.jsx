@@ -12,6 +12,7 @@ import ChangePasswordForm from "./components/ChangePasswordForm";
 import ChatPanel from "./components/ChatPanel";
 import CitationDrawer from "./components/CitationDrawer";
 import DocsPanel from "./components/DocsPanel";
+import HomePage from "./components/HomePage";
 import SiloLogo from "./components/SiloLogo";
 
 const NAV_ITEMS = [
@@ -83,6 +84,9 @@ function NavIcon({ id }) {
 
 export default function App() {
   const [auth, setAuth] = useState(() => getStoredAuth());
+  const [publicView, setPublicView] = useState(() =>
+    window.location.pathname === "/login" ? "login" : "home"
+  );
   const [tab, setTab] = useState("chat");
   const [messages, setMessages] = useState([]);
   const [conversations, setConversations] = useState([]);
@@ -117,6 +121,14 @@ export default function App() {
   }, [auth, loadConversations]);
 
   useEffect(() => {
+    const handlePopState = () => {
+      setPublicView(window.location.pathname === "/login" ? "login" : "home");
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
     setUnauthorizedHandler(() => {
       setAuth(null);
       setMessages([]);
@@ -125,15 +137,30 @@ export default function App() {
       setSelectedCitation(null);
       setTab("chat");
       setMobileNavOpen(false);
+      setPublicView("login");
+      if (window.location.pathname !== "/login") {
+        window.history.replaceState(null, "", "/login");
+      }
       setSessionMessage("Session expired. Please sign in again.");
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
+  function navigatePublic(view) {
+    setPublicView(view);
+    const targetPath = view === "login" ? "/login" : "/";
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, "", targetPath);
+    }
+  }
+
   function handleAuthSuccess(data) {
     setSessionMessage("");
     setStoredAuth(data);
     setAuth(data);
+    if (window.location.pathname === "/login") {
+      window.history.replaceState(null, "", "/");
+    }
   }
 
   function handleLogout() {
@@ -146,6 +173,10 @@ export default function App() {
     setSelectedCitation(null);
     setTab("chat");
     setMobileNavOpen(false);
+    setPublicView("home");
+    if (window.location.pathname !== "/") {
+      window.history.replaceState(null, "", "/");
+    }
   }
 
   function handleNewChat() {
@@ -198,13 +229,20 @@ export default function App() {
   }
 
   if (!auth) {
-    return (
-      <AuthForm
-        onAuthSuccess={handleAuthSuccess}
-        initialMessage={sessionMessage}
-        onClearInitialMessage={() => setSessionMessage("")}
-      />
-    );
+    if (publicView === "login" || sessionMessage) {
+      return (
+        <AuthForm
+          onAuthSuccess={handleAuthSuccess}
+          initialMessage={sessionMessage}
+          onClearInitialMessage={() => setSessionMessage("")}
+          onBackToHome={() => {
+            setSessionMessage("");
+            navigatePublic("home");
+          }}
+        />
+      );
+    }
+    return <HomePage onNavigateToLogin={() => navigatePublic("login")} />;
   }
 
   if (auth.mustChangePassword === true) {

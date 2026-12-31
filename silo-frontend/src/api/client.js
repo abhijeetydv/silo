@@ -150,6 +150,24 @@ export function extractApiError(err, fallback = "Request failed.") {
   return fallbackForStatus(status, retryAfter, fallback);
 }
 
+export async function checkBackendHealth(signal) {
+  if (!API_BASE_URL) {
+    throw new Error(MISSING_API_URL_ERROR);
+  }
+  const response = await fetch(`${API_BASE_URL}/actuator/health`, {
+    method: "GET",
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Health check returned ${response.status}`);
+  }
+  const data = await response.json();
+  if (data?.status !== "UP") {
+    throw new Error("Backend health is not UP");
+  }
+  return data;
+}
+
 export async function changePassword(currentPassword, newPassword) {
   const { data } = await api.post("/api/auth/change-password", {
     currentPassword,

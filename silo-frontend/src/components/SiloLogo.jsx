@@ -20,8 +20,8 @@ export default function SiloLogo({ size = 24, compact = false }) {
           strokeWidth="1.5"
         />
         <rect x="7" y="8" width="18" height="3.5" rx="1.2" fill="currentColor" />
-        <rect x="7" y="14.25" width="12" height="3.5" rx="1.2" fill="currentColor" fillOpacity="0.72" />
-        <rect x="7" y="20.5" width="18" height="3.5" rx="1.2" fill="#34D399" />
+        <rect x="7" y="14.25" width="12" height="3.5" rx="1.2" fill="currentColor" fillOpacity="0.68" />
+        <rect x="7" y="20.5" width="18" height="3.5" rx="1.2" fill="currentColor" fillOpacity="0.4" />
       </svg>
       {!compact && <span className="silo-wordmark">Silo</span>}
     </div>
