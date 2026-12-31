@@ -15,6 +15,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 @SpringBootTest(properties = {
         "app.cors.allowed-origins=http://localhost:5173,https://silo.vercel.app"
 })
@@ -53,5 +56,15 @@ class ProductionHardeningIntegrationTest {
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @Test
+    void basicAuthCredentialsAreRejectedOnProtectedEndpoints() throws Exception {
+        String basicToken = Base64.getEncoder()
+                .encodeToString("user:any-password".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(get("/api/docs")
+                        .header(HttpHeaders.AUTHORIZATION, "Basic " + basicToken))
+                .andExpect(status().isUnauthorized());
     }
 }
