@@ -20,7 +20,7 @@ Silo enforces a **directed acyclic role hierarchy** at vector-retrieval time. Ea
 
 - **Role-aware document retrieval:** Filters `vector_store` chunks in PostgreSQL/`pgvector` by the caller's effective role set prior to prompt assembly.
 - **Dynamic role hierarchy & inherited access:** Database-managed roles and DAG edges (`ADMIN -> ENGINEERING -> BACKEND`, etc.) with cycle prevention and closure caching.
-- **Retrieval-augmented generation:** Markdown section-aware chunking (`500` tokens), `768`-dimensional `gemini-embedding-001` embeddings, and `gemini-2.5-flash` synthesis.
+- **Retrieval-augmented generation:** Markdown section-aware chunking (`500` tokens), `768`-dimensional `gemini-embedding-001` embeddings, and `Gemini 3.5 Flash Lite` synthesis.
 - **Citation-aware answers:** Verifies returned `chunkId` values against the retrieved chunk set and links each claim to its source document, section, and snippet.
 - **Conversation history & streaming responses:** Progressive Markdown streaming over SSE (`POST /api/chat/stream`) with PostgreSQL conversation persistence.
 - **Administrative governance:** Admin-only user lifecycle (16-character temporary passwords, forced password change, `tokenVersion` revocation), role/DAG management, and document uploads.
@@ -33,7 +33,7 @@ flowchart TD
     UI["React 19 + Vite Frontend (Vercel)"] -->|"HTTPS + Bearer JWT / SSE"| API["Spring Boot 3.4.5 Backend (Render)"]
     API -->|"JwtAuthFilter + RoleHierarchyService"| PG[("PostgreSQL 16 + pgvector (Neon)")]
     API -->|"Authorized Vector Retrieval (role IN closure)"| PG
-    API -->|"Sanitized History + Authorized Chunks"| AI["Gemini 2.5 Flash / Embedding 001"]
+    API -->|"Sanitized History + Authorized Chunks"| AI["Gemini 3.5 Flash Lite / Embedding 001"]
 ```
 
 ## Technology Stack
@@ -42,7 +42,7 @@ flowchart TD
 |---|---|
 | **Frontend** | React 19, Vite 6, Axios, `react-markdown` (`remark-gfm`) |
 | **Backend** | Java 21, Spring Boot 3.4.5 (Web, Data JPA, Security, Validation, Actuator), Bucket4j, JJWT |
-| **AI & Vector Search** | Spring AI 1.0.0, Google Gemini (`gemini-2.5-flash`, `gemini-embedding-001`), `pgvector` (HNSW cosine) |
+| **AI & Vector Search** | Spring AI 1.0.0, Google Gemini (`Gemini 3.5 Flash Lite`, `gemini-embedding-001`), `pgvector` (HNSW cosine) |
 | **Database** | PostgreSQL 16, Flyway (`V1`–`V6`) |
 | **Hosting** | Vercel (Frontend), Render (Backend Docker), Neon (PostgreSQL + `pgvector`) |
 
