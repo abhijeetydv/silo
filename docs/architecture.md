@@ -50,4 +50,4 @@ flowchart TD
 2. `JwtAuthFilter` validates the token signature and database `User` state (`active`, `tokenVersion`, `mustChangePassword`, role); `RateLimitFilter` enforces the caller's chat rate limit.
 3. `ChatController` passes the request and authenticated `JwtPrincipal` to `ChatService.ask` or `ChatService.streamAsk`.
 4. `ChatService` sanitizes `history`, resolves or creates the conversation, computes the caller's accessible roles via `RoleHierarchyService`, and queries `pgvector` through `VectorStoreDocumentRetriever`.
-5. If authorized chunks are found, `ChatService` calls Gemini (`gemini-2.5-flash`), verifies returned `chunkId` values against retrieved chunks, persists the turn via `ConversationService`, and returns or streams the response.
+5. If authorized chunks are found, `ChatService` calls Gemini (`Gemini 3.5 Flash Lite`), verifies returned `chunkId` values against retrieved chunks, persists the turn via `ConversationService`, and returns or streams the response.
